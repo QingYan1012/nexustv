@@ -159,8 +159,8 @@ export const GuidePage: React.FC = () => {
             </div>
           )}
 
-          {/* Channel Rows */}
-          {channels.map((ch) => {
+          {/* Channel Rows (capped at 80 for 60fps timeline scrolling) */}
+          {channels.slice(0, 80).map((ch) => {
             const progs = getProgramsForChannel(ch.primary);
             return (
               <div

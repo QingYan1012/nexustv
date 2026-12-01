@@ -28,9 +28,11 @@ export function App() {
   useEffect(() => {
     void Promise.all([hydrateLargeData(), detectNetworkRegion()]).then(() => {
       window.setTimeout(() => {
-        void runHealthProbe(100);
+        void runHealthProbe(60);
+      }, 600);
+      window.setTimeout(() => {
         void runDueSilentRefreshes();
-      }, 400);
+      }, 8000);
     });
     const silentTimer = window.setInterval(() => {
       void runDueSilentRefreshes();

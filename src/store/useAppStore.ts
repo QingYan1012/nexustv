@@ -221,32 +221,55 @@ interface AppStore {
 const persisted = loadPersisted();
 
 export const useAppStore = create<AppStore>((set, get) => {
+  let persistTimer: number | null = null;
   const persistNow = () => {
-    const s = get();
-    savePersisted({
-      theme: s.theme,
-      tvMode: s.tvMode,
-      sidebarCompact: s.sidebarCompact,
-      liveViewMode: s.liveViewMode,
-      sources: s.sources,
-      channels: s.channels,
-      epgPrograms: s.epgPrograms,
-      favorites: s.favorites,
-      hiddenGroups: s.hiddenGroups,
-      preferredRouteByKey: s.preferredRouteByKey,
-      cleanerRules: s.cleanerRules,
-      history: s.history,
-      playerSettings: s.playerSettings,
-      globalHeaders: s.globalHeaders,
-      scriptServices: s.scriptServices,
-      pinHash: s.pinHash,
-      pinSalt: s.pinSalt,
-      networkRegion: s.networkRegion,
-      verifyOnImport: s.verifyOnImport,
-      pruneOfflineOnImport: s.pruneOfflineOnImport,
-      indexPagesText: s.indexPagesText,
-    });
+    if (persistTimer !== null) window.clearTimeout(persistTimer);
+    persistTimer = window.setTimeout(() => {
+      persistTimer = null;
+      const s = get();
+      savePersisted({
+        theme: s.theme,
+        tvMode: s.tvMode,
+        sidebarCompact: s.sidebarCompact,
+        liveViewMode: s.liveViewMode,
+        sources: s.sources,
+        channels: s.channels,
+        epgPrograms: s.epgPrograms,
+        favorites: s.favorites,
+        hiddenGroups: s.hiddenGroups,
+        preferredRouteByKey: s.preferredRouteByKey,
+        cleanerRules: s.cleanerRules,
+        history: s.history,
+        playerSettings: s.playerSettings,
+        globalHeaders: s.globalHeaders,
+        scriptServices: s.scriptServices,
+        pinHash: s.pinHash,
+        pinSalt: s.pinSalt,
+        networkRegion: s.networkRegion,
+        verifyOnImport: s.verifyOnImport,
+        pruneOfflineOnImport: s.pruneOfflineOnImport,
+        indexPagesText: s.indexPagesText,
+      });
+    }, 500);
   };
+
+  // Reference-memoized caches to keep every render O(1)
+  let cachedEnabledSrcRef: PlaylistSource[] | null = null;
+  let cachedEnabledChRef: ChannelRoute[] | null = null;
+  let cachedEnabledOut: ChannelRoute[] = [];
+
+  let cachedMergedInputRef: ChannelRoute[] | null = null;
+  let cachedFavRef: string[] | null = null;
+  let cachedPrefRef: Record<string, string> | null = null;
+  let cachedRulesRef: NameCleanerRule[] | null = null;
+  let cachedMergedOut: MergedChannel[] = [];
+
+  let cachedGroupsMergedRef: MergedChannel[] | null = null;
+  let cachedHiddenRef: string[] | null = null;
+  let cachedGroupsOut: { name: string; count: number; hidden: boolean }[] = [];
+
+  let cachedEpgRef: EpgProgram[] | null = null;
+  let cachedEpgIndex = new Map<string, EpgProgram[]>();
 
   return {
     activeTab: 'home',
@@ -300,29 +323,59 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     getEnabledChannels: () => {
       const { sources, channels } = get();
+      if (cachedEnabledSrcRef === sources && cachedEnabledChRef === channels) {
+        return cachedEnabledOut;
+      }
       const enabledIds = new Set(sources.filter((s) => s.enabled).map((s) => s.id));
-      return channels.filter((c) => enabledIds.has(c.sourceId));
+      cachedEnabledOut = channels.filter((c) => enabledIds.has(c.sourceId));
+      cachedEnabledSrcRef = sources;
+      cachedEnabledChRef = channels;
+      return cachedEnabledOut;
     },
 
     getMergedChannels: () => {
       const { favorites, preferredRouteByKey, cleanerRules } = get();
       const enabledChannels = get().getEnabledChannels();
-      return mergeChannels(enabledChannels, new Set(favorites), preferredRouteByKey, cleanerRules);
+      if (
+        cachedMergedInputRef === enabledChannels &&
+        cachedFavRef === favorites &&
+        cachedPrefRef === preferredRouteByKey &&
+        cachedRulesRef === cleanerRules
+      ) {
+        return cachedMergedOut;
+      }
+      cachedMergedOut = mergeChannels(
+        enabledChannels,
+        new Set(favorites),
+        preferredRouteByKey,
+        cleanerRules,
+      );
+      cachedMergedInputRef = enabledChannels;
+      cachedFavRef = favorites;
+      cachedPrefRef = preferredRouteByKey;
+      cachedRulesRef = cleanerRules;
+      return cachedMergedOut;
     },
 
     getGroups: () => {
       const { hiddenGroups } = get();
-      const hiddenSet = new Set(hiddenGroups);
       const merged = get().getMergedChannels();
+      if (cachedGroupsMergedRef === merged && cachedHiddenRef === hiddenGroups) {
+        return cachedGroupsOut;
+      }
+      const hiddenSet = new Set(hiddenGroups);
       const counts = new Map<string, number>();
       for (const ch of merged) {
         counts.set(ch.group, (counts.get(ch.group) ?? 0) + 1);
       }
-      return Array.from(counts.entries()).map(([name, count]) => ({
+      cachedGroupsOut = Array.from(counts.entries()).map(([name, count]) => ({
         name,
         count,
         hidden: hiddenSet.has(name),
       }));
+      cachedGroupsMergedRef = merged;
+      cachedHiddenRef = hiddenGroups;
+      return cachedGroupsOut;
     },
 
     getCurrentProgram: (channel) => {
@@ -333,12 +386,26 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     getProgramsForChannel: (channel) => {
       const { epgPrograms } = get();
+      if (cachedEpgRef !== epgPrograms) {
+        const index = new Map<string, EpgProgram[]>();
+        for (const p of epgPrograms) {
+          const pid = p.channelId.toLowerCase();
+          const mKey = channelMergeKey(pid);
+          for (const k of pid === mKey ? [pid] : [pid, mKey]) {
+            const arr = index.get(k);
+            if (arr) arr.push(p);
+            else index.set(k, [p]);
+          }
+        }
+        cachedEpgIndex = index;
+        cachedEpgRef = epgPrograms;
+      }
       const id = (channel.tvgId || '').toLowerCase();
-      const nameKey = channelMergeKey(channel.name);
-      return epgPrograms.filter((p) => {
-        const pid = p.channelId.toLowerCase();
-        return (id && pid === id) || channelMergeKey(pid) === nameKey;
-      });
+      if (id) {
+        const byId = cachedEpgIndex.get(id);
+        if (byId && byId.length > 0) return byId;
+      }
+      return cachedEpgIndex.get(channelMergeKey(channel.name)) ?? [];
     },
 
     setActiveTab: (tab) => set({ activeTab: tab }),

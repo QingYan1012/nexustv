@@ -34,6 +34,7 @@ export const LiveTvPage: React.FC = () => {
   const [healthFilter, setHealthFilter] = useState<'all' | 'healthy' | 'uhd' | 'catchup'>('all');
   const [showHiddenGroups, setShowHiddenGroups] = useState(false);
   const [previewChannel, setPreviewChannel] = useState<MergedChannel | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(120);
 
   const allMerged = getMergedChannels();
   const groups = getGroups();
@@ -73,6 +74,7 @@ export const LiveTvPage: React.FC = () => {
   }, [allMerged, groups, selectedGroup, search, healthFilter, showHiddenGroups, getCurrentProgram]);
 
   const activePreview = previewChannel ?? filteredChannels[0] ?? null;
+  const visibleChannels = filteredChannels.slice(0, visibleLimit);
   const activePreviewPrograms = activePreview
     ? getProgramsForChannel(activePreview.primary).slice(0, 5)
     : [];
@@ -230,7 +232,7 @@ export const LiveTvPage: React.FC = () => {
         <div className="flex-1 overflow-y-auto pr-1">
           {liveViewMode === 'grid' ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredChannels.map((ch) => {
+              {visibleChannels.map((ch) => {
                 const prog = getCurrentProgram(ch.primary);
                 return (
                   <div
@@ -302,7 +304,7 @@ export const LiveTvPage: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-2">
-              {filteredChannels.map((ch) => {
+              {visibleChannels.map((ch) => {
                 const prog = getCurrentProgram(ch.primary);
                 const selected = activePreview?.key === ch.key;
                 const pct = prog
@@ -394,6 +396,16 @@ export const LiveTvPage: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {filteredChannels.length > visibleLimit && (
+            <div className="mt-4 flex justify-center pb-2">
+              <button
+                onClick={() => setVisibleLimit((n) => n + 120)}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-2 text-xs font-semibold text-blue-400 hover:bg-[var(--bg-elevated)]"
+              >
+                加载更多频道（当前显示 {visibleChannels.length} / {filteredChannels.length}）
+              </button>
             </div>
           )}
         </div>
