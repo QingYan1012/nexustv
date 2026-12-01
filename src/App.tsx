@@ -23,13 +23,19 @@ export function App() {
   const hydrateLargeData = useAppStore((s) => s.hydrateLargeData);
   const detectNetworkRegion = useAppStore((s) => s.detectNetworkRegion);
   const runHealthProbe = useAppStore((s) => s.runHealthProbe);
+  const runDueSilentRefreshes = useAppStore((s) => s.runDueSilentRefreshes);
 
   useEffect(() => {
     void Promise.all([hydrateLargeData(), detectNetworkRegion()]).then(() => {
       window.setTimeout(() => {
         void runHealthProbe(100);
+        void runDueSilentRefreshes();
       }, 400);
     });
+    const silentTimer = window.setInterval(() => {
+      void runDueSilentRefreshes();
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(silentTimer);
   }, []);
 
   useEffect(() => {

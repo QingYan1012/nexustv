@@ -45,6 +45,7 @@ export const SourcesPage: React.FC = () => {
   const setIndexPagesText = useAppStore((s) => s.setIndexPagesText);
   const discoverProgress = useAppStore((s) => s.discoverProgress);
   const autoDiscoverOpenSources = useAppStore((s) => s.autoDiscoverOpenSources);
+  const setSourceRefreshHours = useAppStore((s) => s.setSourceRefreshHours);
 
   const [svcName, setSvcName] = useState('');
   const [svcCmd, setSvcCmd] = useState('python');
@@ -436,9 +437,21 @@ export const SourcesPage: React.FC = () => {
                   <p className="mt-1 truncate text-xs text-[var(--text-muted)]">
                     {src.url || '本地导入文件'}
                   </p>
-                  <div className="mt-2 flex items-center gap-3 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-secondary)] tabular-nums">
                     <span>{src.channelCount} 个频道</span>
-                    <span>每 {src.autoRefreshHours}h 静默刷新</span>
+                    <label className="inline-flex items-center gap-1">
+                      <span>静默刷新:</span>
+                      <select
+                        value={src.autoRefreshHours}
+                        onChange={(e) => setSourceRefreshHours(src.id, Number(e.target.value))}
+                        className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] text-[var(--text-primary)] focus:outline-none"
+                      >
+                        <option value={4}>每 4h</option>
+                        <option value={6}>每 6h</option>
+                        <option value={12}>每 12h</option>
+                        <option value={24}>每 24h</option>
+                      </select>
+                    </label>
                     {src.errorMessage && (
                       <span className="text-red-400">{src.errorMessage}</span>
                     )}

@@ -176,6 +176,8 @@ interface AppStore {
   setPruneOfflineOnImport: (v: boolean) => void;
   setIndexPagesText: (text: string) => void;
   autoDiscoverOpenSources: () => Promise<void>;
+  runDueSilentRefreshes: () => Promise<void>;
+  setSourceRefreshHours: (sourceId: string, hours: number) => void;
   detectNetworkRegion: () => Promise<void>;
 
   playChannel: (merged: MergedChannel, route?: ChannelRoute, catchupProgram?: EpgProgram) => void;
@@ -525,7 +527,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           url: seeds[0],
           epgUrl: STREAMTV_DEFAULT_EPG,
           enabled: true,
-          autoRefreshHours: 6,
+          autoRefreshHours: 4,
           lastUpdated: Date.now(),
           channelCount: verified.length,
           status: 'ready',
@@ -545,6 +547,29 @@ export const useAppStore = create<AppStore>((set, get) => {
           },
         };
       });
+      persistNow();
+    },
+    runDueSilentRefreshes: async () => {
+      const now = Date.now();
+      const due = get().sources.filter((src) => {
+        if (!src.enabled || src.status === 'syncing') return false;
+        const intervalMs = Math.max(1, src.autoRefreshHours || 6) * 3600 * 1000;
+        return now - (src.lastUpdated ?? 0) >= intervalMs;
+      });
+      for (const src of due) {
+        try {
+          await get().refreshSource(src.id);
+        } catch {
+          // silent background refresh ignores transient errors
+        }
+      }
+    },
+    setSourceRefreshHours: (sourceId, hours) => {
+      set((s) => ({
+        sources: s.sources.map((src) =>
+          src.id === sourceId ? { ...src, autoRefreshHours: hours } : src,
+        ),
+      }));
       persistNow();
     },
     detectNetworkRegion: async () => {
@@ -859,6 +884,10 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     refreshSource: async (sourceId) => {
+      if (sourceId === 'src-auto-discover') {
+        await get().autoDiscoverOpenSources();
+        return;
+      }
       const src = get().sources.find((s) => s.id === sourceId);
       if (!src || !src.url) return;
       set((s) => ({
