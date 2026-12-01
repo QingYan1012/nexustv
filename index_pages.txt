@@ -1,0 +1,13 @@
+# 非 GitHub 仓库的论坛、导航站或地区直播源索引页（每行一个 URL）
+# GitHub Actions 每 4 小时自动抓取并 2-hop 测活，同时 NexusTV 客户端也内置同步使用
+https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u
+https://iptv-org.github.io/iptv/regions/asia.m3u
+https://iptv-org.github.io/iptv/countries/hk.m3u
+https://iptv-org.github.io/iptv/countries/tw.m3u
+https://iptv-org.github.io/iptv/countries/mo.m3u
+https://iptv-org.github.io/iptv/countries/sg.m3u
+https://iptv-org.github.io/iptv/countries/jp.m3u
+https://iptv-org.github.io/iptv/countries/kr.m3u
+https://epg.51zmt.top:8001/
+https://lqtv.github.io/
+https://live.hacks.tools/tv/ipv4.m3u
