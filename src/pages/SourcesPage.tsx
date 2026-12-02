@@ -413,18 +413,18 @@ export const SourcesPage: React.FC = () => {
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Database className="h-4 w-4 text-blue-400" /> 已登记订阅源 ({sources.length})
         </h3>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
           {sources.map((src) => (
             <div
               key={src.id}
-              className={`rounded-2xl border p-4 transition ${
+              className={`min-w-0 overflow-hidden rounded-2xl border p-4 transition ${
                 src.enabled
                   ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 opacity-60'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate text-sm font-bold">{src.name}</span>
                     <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--text-secondary)]">

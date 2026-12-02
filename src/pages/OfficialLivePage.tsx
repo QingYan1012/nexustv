@@ -38,7 +38,23 @@ export const OfficialLivePage: React.FC = () => {
 
   const activeUrl = officialLiveUrl(activeChannel.pid);
 
+  const hasAndroidBridge = () =>
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { NexusAndroid?: { openOfficialLive?: (u: string, t: string) => void } }).NexusAndroid?.openOfficialLive);
+
+  const openChannel = (ch: OfficialLiveChannel) => {
+    setActiveChannel(ch);
+    const bridge = (window as unknown as { NexusAndroid?: { openOfficialLive?: (u: string, t: string) => void } }).NexusAndroid;
+    if (bridge?.openOfficialLive) {
+      bridge.openOfficialLive(officialLiveUrl(ch.pid), ch.label);
+    }
+  };
+
   const toggleFullscreen = () => {
+    if (hasAndroidBridge()) {
+      openChannel(activeChannel);
+      return;
+    }
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     } else {
@@ -111,17 +127,32 @@ export const OfficialLivePage: React.FC = () => {
         </div>
 
         {/* Embedded Official Live Frame */}
-        <div className={`relative w-full bg-black ${isTheaterExpanded ? 'flex-1' : 'aspect-video max-h-[520px]'}`}>
-          <iframe
-            key={`${activeChannel.pid}-${reloadNonce}`}
-            src={activeUrl}
-            title={activeChannel.label}
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="no-referrer"
-            className="h-full w-full border-0"
-          />
-        </div>
+        {hasAndroidBridge() ? (
+          <div className="flex aspect-video max-h-[260px] w-full flex-col items-center justify-center gap-3 bg-gradient-to-b from-slate-900 to-black p-6 text-center">
+            <div className="text-sm font-semibold text-white">{activeChannel.label}</div>
+            <p className="max-w-xs text-xs text-slate-400">
+              官网页面禁止被 iframe 嵌套，点击下方按钮或直接点选下方频道卡片，即可以应用内原生高清播放器窗口直接观看。
+            </p>
+            <button
+              onClick={() => openChannel(activeChannel)}
+              className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500"
+            >
+              <Play className="h-4 w-4 fill-current" /> 立即应用内播放
+            </button>
+          </div>
+        ) : (
+          <div className={`relative w-full bg-black ${isTheaterExpanded ? 'flex-1' : 'aspect-video max-h-[520px]'}`}>
+            <iframe
+              key={`${activeChannel.pid}-${reloadNonce}`}
+              src={activeUrl}
+              title={activeChannel.label}
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+              className="h-full w-full border-0"
+            />
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F131C] px-4 py-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
@@ -168,7 +199,7 @@ export const OfficialLivePage: React.FC = () => {
           return (
             <button
               key={ch.pid}
-              onClick={() => setActiveChannel(ch)}
+              onClick={() => openChannel(ch)}
               className={`group flex items-center justify-between rounded-2xl border p-3.5 text-left transition ${
                 isCurrent
                   ? 'border-blue-500 bg-blue-500/15'

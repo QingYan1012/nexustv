@@ -22,6 +22,49 @@ pub struct DlnaDeviceInfo {
     pub control_url: String,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ProbeResult {
+    pub ok: bool,
+    pub status: u16,
+    pub latency_ms: u64,
+}
+
+#[tauri::command]
+async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> {
+    let started = std::time::Instant::now();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_millis(3500))
+        .user_agent(ua.unwrap_or_else(|| "NexusTV/0.3.0".to_string()))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = match client.get(&url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return Ok(ProbeResult {
+                ok: false,
+                status: 0,
+                latency_ms: started.elapsed().as_millis() as u64,
+            })
+        }
+    };
+
+    let status = resp.status().as_u16();
+    let mut ok = resp.status().is_success();
+    if ok && url.to_ascii_lowercase().contains(".m3u8") {
+        if let Ok(text) = resp.text().await {
+            let trimmed = text.trim_start();
+            ok = trimmed.contains("#EXTM3U") || trimmed.contains("#EXT-X-");
+        }
+    }
+
+    Ok(ProbeResult {
+        ok,
+        status,
+        latency_ms: started.elapsed().as_millis() as u64,
+    })
+}
+
 #[tauri::command]
 async fn fetch_url_native(url: String) -> Result<String, String> {
     let client = reqwest::Client::builder()
@@ -197,6 +240,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(ScriptProcessState::default())
         .invoke_handler(tauri::generate_handler![
+            probe_url_native,
             fetch_url_native,
             launch_mpv_player,
             discover_dlna_devices,

@@ -29,6 +29,7 @@ import { idbGet, idbSet } from '../utils/idbStorage';
 import { isRouteCompatibleWithRegion, resolveEffectiveRegion } from '../utils/networkEnv';
 import {
   isDevServerProxyAvailable,
+  probeUrlUnified,
   startScriptServiceNative,
   stopScriptServiceNative,
 } from '../utils/tauriBridge';
@@ -534,7 +535,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       const toProbe = collected.slice(0, sampleLimit);
       const rest = collected.slice(sampleLimit);
       const ua = get().globalHeaders.userAgent || 'NexusTV/0.3.0';
-      const useDevProbe = isDevServerProxyAvailable();
       const checked = new Map<string, { health: ChannelRoute['health']; latencyMs: number }>();
 
       for (let i = 0; i < toProbe.length; i += 16) {
@@ -552,19 +552,16 @@ export const useAppStore = create<AppStore>((set, get) => {
         await Promise.all(
           batch.map(async (ch) => {
             try {
-              if (useDevProbe) {
-                const q = new URLSearchParams({ url: ch.url, ua: ch.userAgent || ua });
-                const res = await fetch(`/api/probe?${q.toString()}`);
-                const data = (await res.json()) as { ok: boolean; latencyMs: number };
-                checked.set(ch.id, {
-                  health: !data.ok
-                    ? 'offline'
-                    : data.latencyMs >= 1800
-                      ? 'degraded'
-                      : 'healthy',
-                  latencyMs: data.latencyMs,
-                });
-              }
+              const res = await probeUrlUnified(ch.url, ch.userAgent || ua);
+              if (res.skipped) return;
+              checked.set(ch.id, {
+                health: !res.ok
+                  ? 'offline'
+                  : res.latencyMs >= 1800
+                    ? 'degraded'
+                    : 'healthy',
+                latencyMs: res.latencyMs,
+              });
             } catch {
               checked.set(ch.id, { health: 'offline', latencyMs: 3500 });
             }
@@ -802,7 +799,6 @@ export const useAppStore = create<AppStore>((set, get) => {
         const toProbe = compatible.slice(0, sampleLimit);
         const rest = compatible.slice(sampleLimit);
         const ua = get().globalHeaders.userAgent || 'NexusTV/0.3.0';
-        const useDevProbe = isDevServerProxyAvailable();
         const checked = new Map<string, { health: ChannelRoute['health']; latencyMs: number }>();
 
         const concurrency = 15;
@@ -813,28 +809,17 @@ export const useAppStore = create<AppStore>((set, get) => {
           });
           await Promise.all(
             batch.map(async (ch) => {
-              const t0 = Date.now();
               try {
-                if (useDevProbe) {
-                  const q = new URLSearchParams({ url: ch.url, ua: ch.userAgent || ua });
-                  const res = await fetch(`/api/probe?${q.toString()}`);
-                  const data = (await res.json()) as { ok: boolean; latencyMs: number };
-                  checked.set(ch.id, {
-                    health: !data.ok
-                      ? 'offline'
-                      : data.latencyMs >= 1800
-                        ? 'degraded'
-                        : 'healthy',
-                    latencyMs: data.latencyMs,
-                  });
-                } else {
-                  const res = await fetch(ch.url, { method: 'HEAD' });
-                  const latencyMs = Date.now() - t0;
-                  checked.set(ch.id, {
-                    health: res.ok ? (latencyMs >= 1800 ? 'degraded' : 'healthy') : 'offline',
-                    latencyMs,
-                  });
-                }
+                const res = await probeUrlUnified(ch.url, ch.userAgent || ua);
+                if (res.skipped) return;
+                checked.set(ch.id, {
+                  health: !res.ok
+                    ? 'offline'
+                    : res.latencyMs >= 1800
+                      ? 'degraded'
+                      : 'healthy',
+                  latencyMs: res.latencyMs,
+                });
               } catch {
                 checked.set(ch.id, { health: 'offline', latencyMs: 3500 });
               }
@@ -975,7 +960,6 @@ export const useAppStore = create<AppStore>((set, get) => {
               const toProbe = compatible.slice(0, sampleLimit);
               const rest = compatible.slice(sampleLimit);
               const ua = get().globalHeaders.userAgent || 'NexusTV/0.3.0';
-              const useDevProbe = isDevServerProxyAvailable();
               const checked = new Map<string, { health: ChannelRoute['health']; latencyMs: number }>();
               for (let i = 0; i < toProbe.length; i += 15) {
                 const batch = toProbe.slice(i, i + 15);
@@ -985,19 +969,16 @@ export const useAppStore = create<AppStore>((set, get) => {
                 await Promise.all(
                   batch.map(async (ch) => {
                     try {
-                      if (useDevProbe) {
-                        const q = new URLSearchParams({ url: ch.url, ua: ch.userAgent || ua });
-                        const res = await fetch(`/api/probe?${q.toString()}`);
-                        const data = (await res.json()) as { ok: boolean; latencyMs: number };
-                        checked.set(ch.id, {
-                          health: !data.ok
-                            ? 'offline'
-                            : data.latencyMs >= 1800
-                              ? 'degraded'
-                              : 'healthy',
-                          latencyMs: data.latencyMs,
-                        });
-                      }
+                      const res = await probeUrlUnified(ch.url, ch.userAgent || ua);
+                      if (res.skipped) return;
+                      checked.set(ch.id, {
+                        health: !res.ok
+                          ? 'offline'
+                          : res.latencyMs >= 1800
+                            ? 'degraded'
+                            : 'healthy',
+                        latencyMs: res.latencyMs,
+                      });
                     } catch {
                       checked.set(ch.id, { health: 'offline', latencyMs: 3500 });
                     }
@@ -1097,7 +1078,6 @@ export const useAppStore = create<AppStore>((set, get) => {
 
       set({ probing: true, probeProgress: { done: 0, total: enabled.length } });
       const ua = get().globalHeaders.userAgent || 'NexusTV/0.3.0';
-      const useDevProbe = isDevServerProxyAvailable();
 
       const results = new Map<string, { health: ChannelRoute['health']; latencyMs: number }>();
       const concurrency = 10;
@@ -1106,34 +1086,17 @@ export const useAppStore = create<AppStore>((set, get) => {
         const batch = enabled.slice(i, i + concurrency);
         await Promise.all(
           batch.map(async (ch) => {
-            const t0 = Date.now();
             try {
-              if (useDevProbe) {
-                const q = new URLSearchParams({
-                  url: ch.url,
-                  ua: ch.userAgent || ua,
-                });
-                const res = await fetch(`/api/probe?${q.toString()}`);
-                const data = (await res.json()) as {
-                  ok: boolean;
-                  latencyMs: number;
-                };
-                results.set(ch.id, {
-                  health: !data.ok
-                    ? 'offline'
-                    : data.latencyMs >= 1800
-                      ? 'degraded'
-                      : 'healthy',
-                  latencyMs: data.latencyMs,
-                });
-              } else {
-                const res = await fetch(ch.url, { method: 'HEAD' });
-                const latencyMs = Date.now() - t0;
-                results.set(ch.id, {
-                  health: res.ok ? (latencyMs >= 1800 ? 'degraded' : 'healthy') : 'offline',
-                  latencyMs,
-                });
-              }
+              const res = await probeUrlUnified(ch.url, ch.userAgent || ua);
+              if (res.skipped) return;
+              results.set(ch.id, {
+                health: !res.ok
+                  ? 'offline'
+                  : res.latencyMs >= 1800
+                    ? 'degraded'
+                    : 'healthy',
+                latencyMs: res.latencyMs,
+              });
             } catch {
               results.set(ch.id, { health: 'offline', latencyMs: 3500 });
             }

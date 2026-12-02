@@ -33,6 +33,26 @@ export function buildPlayableUrl(
   return `/api/proxy?${q.toString()}`;
 }
 
+export async function probeUrlUnified(
+  url: string,
+  ua = 'NexusTV/0.3.0',
+): Promise<{ ok: boolean; latencyMs: number; skipped?: boolean }> {
+  if (isTauriRuntime()) {
+    const res = await invoke<{ ok: boolean; status: number; latency_ms: number }>(
+      'probe_url_native',
+      { url, ua },
+    );
+    return { ok: res.ok, latencyMs: res.latency_ms };
+  }
+  if (isDevServerProxyAvailable()) {
+    const q = new URLSearchParams({ url, ua });
+    const res = await fetch(`/api/probe?${q.toString()}`);
+    const data = (await res.json()) as { ok: boolean; latencyMs: number };
+    return { ok: data.ok, latencyMs: data.latencyMs };
+  }
+  return { ok: true, latencyMs: 0, skipped: true };
+}
+
 export async function fetchNativeOrWeb(url: string): Promise<string> {
   if (isTauriRuntime()) {
     return invoke<string>('fetch_url_native', { url });
