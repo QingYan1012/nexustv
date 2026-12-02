@@ -178,6 +178,30 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <span className="hidden lg:inline">TV 模式</span>
             </button>
 
+            {/* Mobile quick access to VOD & Settings */}
+            <button
+              onClick={() => setActiveTab('vod')}
+              title="点播剧集"
+              className={`rounded-xl border p-2 md:hidden ${
+                activeTab === 'vod'
+                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <Film className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setActiveTab('settings')}
+              title="系统设置"
+              className={`rounded-xl border p-2 md:hidden ${
+                activeTab === 'settings'
+                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+
             {/* Theme Switcher */}
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -193,21 +217,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <main className="flex-1 overflow-y-auto pb-20 md:pb-6">{children}</main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation: Home, Live, Guide, Official (CCTV), Sources */}
       <nav className="glass-panel fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border-subtle)] md:hidden">
-        {NAV_ITEMS.slice(0, 4).map((item) => {
+        {NAV_ITEMS.filter((i) => ['home', 'live', 'guide', 'official', 'sources'].includes(i.id)).map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-medium ${
+              className={`flex flex-1 flex-col items-center gap-1 py-1 text-[10px] font-medium ${
                 active ? 'text-blue-400' : 'text-[var(--text-muted)]'
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              <Icon className="h-4.5 w-4.5" />
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}

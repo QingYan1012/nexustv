@@ -98,6 +98,15 @@ export const OfficialLivePage: React.FC = () => {
             >
               全屏
             </button>
+            <a
+              href={activeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/20"
+              title="若内嵌被官网拦截，点此直开官网播放页"
+            >
+              直开官网
+            </a>
           </div>
         </div>
 
