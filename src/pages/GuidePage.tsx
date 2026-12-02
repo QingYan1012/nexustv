@@ -133,7 +133,7 @@ export const GuidePage: React.FC = () => {
         <div style={{ width: `${192 + totalHours * PIXELS_PER_HOUR}px` }} className="relative min-h-full">
           {/* Time Header */}
           <div className="sticky top-0 z-20 flex border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div className="sticky left-0 z-30 flex h-10 w-48 shrink-0 items-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-muted)]">
+            <div className="sticky left-0 z-30 flex h-10 w-28 shrink-0 items-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-muted)] sm:w-44 sm:px-4">
               频道
             </div>
             <div className="relative flex h-10">
@@ -171,9 +171,9 @@ export const GuidePage: React.FC = () => {
                 <button
                   onClick={() => setSelected({ channel: ch })}
                   onDoubleClick={() => playChannel(ch)}
-                  className="sticky left-0 z-10 flex w-48 shrink-0 items-center gap-2.5 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-left"
+                  className="sticky left-0 z-10 flex w-28 shrink-0 items-center gap-2 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-left sm:w-44 sm:gap-2.5 sm:px-3"
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[11px] font-bold text-blue-400">
+                  <div className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[11px] font-bold text-blue-400 sm:flex">
                     <Tv className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">

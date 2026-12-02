@@ -164,11 +164,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </kbd>
             </button>
 
-            {/* TV 10-foot Focus Mode */}
+            {/* TV 10-foot Focus Mode (Desktop/TV bar) */}
             <button
               onClick={toggleTvMode}
               title="切换 TV 遥控器 10-foot 焦点模式"
-              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`hidden md:flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
                 tvMode
                   ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -217,8 +217,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <main className="flex-1 overflow-y-auto pb-20 md:pb-6">{children}</main>
       </div>
 
-      {/* Mobile Bottom Navigation: Home, Live, Guide, Official (CCTV), Sources */}
-      <nav className="glass-panel fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border-subtle)] md:hidden">
+      {/* Mobile Bottom Navigation: APTV + TiviMate unified pill style */}
+      <nav className="glass-panel fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border-subtle)] px-1.5 md:hidden">
         {NAV_ITEMS.filter((i) => ['home', 'live', 'guide', 'official', 'sources'].includes(i.id)).map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -226,8 +226,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-1 flex-col items-center gap-1 py-1 text-[10px] font-medium ${
-                active ? 'text-blue-400' : 'text-[var(--text-muted)]'
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+                active
+                  ? 'bg-blue-500/15 text-blue-400'
+                  : 'text-[var(--text-muted)]'
               }`}
             >
               <Icon className="h-4.5 w-4.5" />

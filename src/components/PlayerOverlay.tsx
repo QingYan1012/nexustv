@@ -508,24 +508,24 @@ export const PlayerOverlay: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               onClick={() => setLeftDrawerOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs hover:bg-white/20"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 text-xs hover:bg-white/20"
             >
-              <Tv className="h-3.5 w-3.5" /> 频道 (←)
+              <Tv className="h-3.5 w-3.5" /> <span className="hidden sm:inline">频道 (←)</span>
             </button>
             <button
               onClick={() => setRightPanel((p) => (p === 'epg' ? 'none' : 'epg'))}
-              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs hover:bg-white/20"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 text-xs hover:bg-white/20"
             >
-              <Calendar className="h-3.5 w-3.5" /> 节目单 (E)
+              <Calendar className="h-3.5 w-3.5" /> <span className="hidden sm:inline">节目单 (E)</span>
             </button>
             <button
               onClick={() => setRightPanel((p) => (p === 'routes' ? 'none' : 'routes'))}
-              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs hover:bg-white/20"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 text-xs hover:bg-white/20"
             >
-              <Layers className="h-3.5 w-3.5" /> 换源 (S)
+              <Layers className="h-3.5 w-3.5" /> <span className="hidden sm:inline">换源 (S)</span>
             </button>
             <button
               onClick={() => setRightPanel((p) => (p === 'info' ? 'none' : 'info'))}
