@@ -218,22 +218,29 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </div>
 
       {/* Mobile Bottom Navigation: APTV + TiviMate unified pill style */}
-      <nav className="glass-panel fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border-subtle)] px-1.5 md:hidden">
-        {NAV_ITEMS.filter((i) => ['home', 'live', 'guide', 'official', 'sources'].includes(i.id)).map((item) => {
+      <nav className="fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-1.5 backdrop-blur-xl md:hidden">
+        {[
+          { id: 'home', label: '首页' },
+          { id: 'live', label: '直播' },
+          { id: 'guide', label: '指南' },
+          { id: 'official', label: '央视频' },
+          { id: 'sources', label: '订阅' },
+        ].map((tab) => {
+          const item = NAV_ITEMS.find((i) => i.id === tab.id)!;
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
                 active
                   ? 'bg-blue-500/15 text-blue-400'
                   : 'text-[var(--text-muted)]'
               }`}
             >
               <Icon className="h-4.5 w-4.5" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
