@@ -4,7 +4,9 @@ use std::net::UdpSocket;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::AppHandle;
+#[cfg(not(target_os = "android"))]
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 #[derive(Default)]
 struct ScriptProcessState {
@@ -169,17 +171,24 @@ fn stop_script_service(state: tauri::State<'_, ScriptProcessState>, id: String) 
 }
 
 #[tauri::command]
-async fn open_official_webview(app: AppHandle, url: String, title: String) -> Result<(), String> {
-    if let Some(existing) = app.get_webview_window("official-live") {
-        let _ = existing.set_focus();
-        return Ok(());
+async fn open_official_webview(
+    #[allow(unused_variables)] app: AppHandle,
+    #[allow(unused_variables)] url: String,
+    #[allow(unused_variables)] title: String,
+) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Some(existing) = app.get_webview_window("official-live") {
+            let _ = existing.set_focus();
+            return Ok(());
+        }
+        let parsed: tauri::Url = url.parse().map_err(|e| format!("无效地址: {}", e))?;
+        WebviewWindowBuilder::new(&app, "official-live", WebviewUrl::External(parsed))
+            .title(title)
+            .inner_size(1180.0, 720.0)
+            .build()
+            .map_err(|e| e.to_string())?;
     }
-    let parsed: tauri::Url = url.parse().map_err(|e| format!("无效地址: {}", e))?;
-    WebviewWindowBuilder::new(&app, "official-live", WebviewUrl::External(parsed))
-        .title(title)
-        .inner_size(1180.0, 720.0)
-        .build()
-        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
