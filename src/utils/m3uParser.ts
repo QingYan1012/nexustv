@@ -1,188 +1,201 @@
-import type { CatchupType, ChannelRoute } from '../types/iptv';
-import { extractQualityLabel } from './channelMerge.ts';
-import { buildRegionMirrors } from './networkEnv.ts';
+import type { ChannelRoute } from '../types/iptv.ts';
 import { fetchNativeOrWeb } from './tauriBridge.ts';
 
-export interface ParsedM3U {
-  epgUrl?: string;
+export interface ParsedPlaylist {
   channels: ChannelRoute[];
+  epgUrl?: string;
 }
 
-/**
- * 参照 StreamTV：根据网络环境（国内/海外）智能排序 GitHub 镜像回退表
- */
-export function buildMirrorCandidates(
-  url: string,
-  region: 'cn' | 'overseas' = 'cn',
-): string[] {
-  return buildRegionMirrors(url, region);
+const VOD_GROUP_RE = /电影点播|剧集|电视剧|综艺点播|动漫点播|vod|movie|series/i;
+const VOD_EXT_RE = /\.(mp4|mkv|avi|mov)(\?|$)/i;
+const STREAM_PROTO_RE = /^(https?|rtmp|rtsp):\/\//i;
+
+function inferQuality(text: string, res?: string, kbps?: number): string | undefined {
+  const s = res ? `${text} ${res}` : text;
+  if (/4k|2160p|uhd|3840x/i.test(s) || (kbps && kbps >= 12000)) return '4K';
+  if (/1080p|fhd|超清|1920x/i.test(s) || (kbps && kbps >= 4500)) return '1080P';
+  if (/720p|\bhd\b|高清|1280x/i.test(s) || (kbps && kbps >= 1800)) return 'HD';
+  if (/480p|576p|\bsd\b|标清/i.test(s)) return 'SD';
+  return undefined;
 }
 
-export async function fetchTextWithMirrors(
-  url: string,
-  region: 'cn' | 'overseas' = 'cn',
-): Promise<string> {
-  const urls = buildMirrorCandidates(url, region);
-  let lastError: unknown;
-  for (const target of urls) {
-    try {
-      return await fetchNativeOrWeb(target);
-    } catch (err) {
-      lastError = err;
+function splitDollarLabel(raw: string): [url: string, label: string] {
+  const idx = raw.indexOf('$');
+  return idx > 8 ? [raw.slice(0, idx).trim(), raw.slice(idx + 1).trim()] : [raw, ''];
+}
+
+function scanAttrs(header: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const len = header.length;
+  let i = 0;
+  while (i < len) {
+    while (i < len && header.charCodeAt(i) <= 32) i++;
+    const eq = header.indexOf('=', i);
+    if (eq === -1) break;
+    const key = header.slice(i, eq).trim().toLowerCase();
+    i = eq + 1;
+    const q = header.charCodeAt(i);
+    if (q === 34 || q === 39) {
+      const end = header.indexOf(q === 34 ? '"' : "'", i + 1);
+      if (end === -1) break;
+      if (key) out[key] = header.slice(i + 1, end);
+      i = end + 1;
+    } else {
+      let end = i;
+      while (end < len && header.charCodeAt(end) > 32) end++;
+      if (key) out[key] = header.slice(i, end);
+      i = end;
     }
   }
-  throw lastError instanceof Error ? lastError : new Error('拉取订阅源失败');
+  return out;
 }
 
-function parseAttr(line: string, attr: string): string | undefined {
-  const re = new RegExp(`${attr}=(?:"([^"]*)"|'([^']*)'|([^\\s,]+))`, 'i');
-  const m = line.match(re);
-  return m ? (m[1] ?? m[2] ?? m[3])?.trim() : undefined;
-}
-
-/**
- * 解析 M3U / M3U8，同时兼容国内常见的 .txt 分组列表格式（分组名,#genre# / 台名,URL）。
- */
-export function parseM3U(
-  content: string,
-  sourceId: string,
-  sourceName: string,
-): ParsedM3U {
-  const trimmedHead = content.trimStart();
-  if (!trimmedHead.startsWith('#EXTM3U') && !trimmedHead.includes('#EXTINF:')) {
-    return parseTxtPlaylist(content, sourceId, sourceName);
-  }
-  const lines = content.split(/\r?\n/);
-  let epgUrl: string | undefined;
+export function parseM3U(content: string, sourceId: string, sourceName: string): ParsedPlaylist {
+  let pos = content.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const len = content.length;
   const channels: ChannelRoute[] = [];
+  let epgUrl: string | undefined;
 
-  let pendingMeta: Partial<ChannelRoute> | null = null;
-  let seq = 0;
+  const head = content.slice(pos, Math.min(len, pos + 1024));
+  if (!head.includes('#EXTM3U') && !head.includes('#EXTINF:') && (head.includes(',http') || head.includes('#genre#'))) {
+    let group = '默认分组';
+    let idx = 0;
+    while (pos < len) {
+      let nl = content.indexOf('\n', pos);
+      if (nl === -1) nl = len;
+      const line = content.slice(pos, nl).trim();
+      pos = nl + 1;
+      if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+      const comma = line.indexOf(',');
+      if (comma <= 0) continue;
+      const left = line.slice(0, comma).trim();
+      const right = line.slice(comma + 1).trim();
+      if (right.toLowerCase() === '#genre#') { group = left || '默认分组'; continue; }
+      for (const part of right.includes('#http') ? right.split('#') : [right]) {
+        const [url, label] = splitDollarLabel(part.trim());
+        if (!STREAM_PROTO_RE.test(url)) continue;
+        const name = label && !left.includes(label) ? `${left} (${label})` : left;
+        channels.push({
+          id: `${sourceId}-txt-${++idx}`, sourceId, sourceName, name, url, group,
+          quality: inferQuality(name), isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group), health: 'unknown',
+        });
+      }
+    }
+    return { channels };
+  }
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  let extinf = '';
+  let extgrp = '';
+  let vlcUa: string | undefined;
+  let vlcRef: string | undefined;
+  let idx = 0;
+
+  while (pos < len) {
+    let nl = content.indexOf('\n', pos);
+    if (nl === -1) nl = len;
+    const line = content.slice(pos, nl).trim();
+    pos = nl + 1;
     if (!line) continue;
 
-    if (line.startsWith('#EXTM3U')) {
-      epgUrl =
-        parseAttr(line, 'url-tvg') ||
-        parseAttr(line, 'x-tvg-url') ||
-        epgUrl;
-      continue;
-    }
-
-    if (line.startsWith('#EXT-X-URLTvg:')) {
-      epgUrl = line.slice('#EXT-X-URLTvg:'.length).trim();
-      continue;
-    }
-
-    if (line.startsWith('#EXTINF:')) {
-      const commaIdx = line.lastIndexOf(',');
-      const header = commaIdx >= 0 ? line.slice(0, commaIdx) : line;
-      const name = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '未命名频道';
-      const catchupRaw = parseAttr(header, 'catchup')?.toLowerCase();
-      const catchup: CatchupType =
-        catchupRaw === 'append' || catchupRaw === 'shift' || catchupRaw === 'default'
-          ? catchupRaw
-          : 'none';
-
-      seq += 1;
-      pendingMeta = {
-        id: `${sourceId}-ch-${seq}`,
-        sourceId,
-        sourceName,
-        name: name || parseAttr(header, 'tvg-name') || `频道 ${seq}`,
-        tvgId: parseAttr(header, 'tvg-id'),
-        tvgName: parseAttr(header, 'tvg-name'),
-        logo: parseAttr(header, 'tvg-logo'),
-        group: parseAttr(header, 'group-title') || '未分组',
-        channelNumber: Number(parseAttr(header, 'tvg-chno')) || seq,
-        catchup,
-        catchupDays: Number(parseAttr(header, 'catchup-days')) || 7,
-        catchupSource: parseAttr(header, 'catchup-source'),
-        quality: extractQualityLabel(name),
-        health: 'unknown',
-      };
-      continue;
-    }
-
-    if (line.startsWith('#EXTVLCOPT:') && pendingMeta) {
-      const opt = line.slice('#EXTVLCOPT:'.length);
-      if (opt.startsWith('http-user-agent=')) {
-        pendingMeta.userAgent = opt.slice('http-user-agent='.length).trim();
-      } else if (opt.startsWith('http-referrer=')) {
-        pendingMeta.referrer = opt.slice('http-referrer='.length).trim();
+    if (line.charCodeAt(0) === 35) {
+      if (line.startsWith('#EXTINF:')) extinf = line.slice(8);
+      else if (line.startsWith('#EXTGRP:')) extgrp = line.slice(8).trim();
+      else if (line.startsWith('#EXTM3U')) {
+        const a = scanAttrs(line.slice(7));
+        const tvg = a['x-tvg-url'] || a['url-tvg'];
+        if (tvg) epgUrl = tvg.split(',')[0].trim();
+      } else if (line.startsWith('#EXTVLCOPT:')) {
+        const eq = line.indexOf('=');
+        if (eq > 0) {
+          const k = line.slice(11, eq).trim().toLowerCase();
+          const v = line.slice(eq + 1).trim();
+          if (k === 'http-user-agent') vlcUa = v;
+          else if (k === 'http-referrer' || k === 'http-referer') vlcRef = v;
+        }
+      } else if (line.startsWith('#KODIPROP:inputstream.adaptive.stream_headers=')) {
+        for (const pair of line.slice(46).split('&')) {
+          const eq = pair.indexOf('=');
+          if (eq <= 0) continue;
+          const k = pair.slice(0, eq).trim().toLowerCase();
+          const v = decodeURIComponent(pair.slice(eq + 1).trim());
+          if (k === 'user-agent') vlcUa = v;
+          else if (k === 'referer' || k === 'referrer') vlcRef = v;
+        }
       }
       continue;
     }
 
-    if (line.startsWith('#')) continue;
+    const [url, label] = splitDollarLabel(line);
+    if (!STREAM_PROTO_RE.test(url)) continue;
+    idx++;
 
-    // Stream URL line
-    if (/^(https?|rtmp|rtsp|udp|rtp):\/\//i.test(line)) {
-      const route: ChannelRoute = {
-        id: pendingMeta?.id || `${sourceId}-ch-${++seq}`,
-        sourceId,
-        sourceName,
-        name: pendingMeta?.name || `频道 ${seq}`,
-        url: line,
-        tvgId: pendingMeta?.tvgId,
-        tvgName: pendingMeta?.tvgName,
-        logo: pendingMeta?.logo,
-        group: pendingMeta?.group || '未分组',
-        channelNumber: pendingMeta?.channelNumber ?? seq,
-        userAgent: pendingMeta?.userAgent,
-        referrer: pendingMeta?.referrer,
-        catchup: pendingMeta?.catchup ?? 'none',
-        catchupDays: pendingMeta?.catchupDays ?? 7,
-        catchupSource: pendingMeta?.catchupSource,
-        quality: pendingMeta?.quality,
-        health: 'unknown',
-      };
-      channels.push(route);
-      pendingMeta = null;
+    let name = `频道 ${idx}`;
+    let attrs: Record<string, string> = {};
+    if (extinf) {
+      let comma = -1;
+      let q = 0;
+      for (let i = 0; i < extinf.length; i++) {
+        const c = extinf.charCodeAt(i);
+        if (c === 34 || c === 39) q = q === c ? 0 : q || c;
+        else if (c === 44 && !q) comma = i;
+      }
+      attrs = scanAttrs(comma === -1 ? extinf : extinf.slice(0, comma));
+      if (comma !== -1 && extinf.slice(comma + 1).trim()) name = extinf.slice(comma + 1).trim();
     }
-  }
+    if (label && !name.includes(label)) name = `${name} (${label})`;
 
-  return { epgUrl, channels };
+    const group = attrs['group-title'] || extgrp || '未分组';
+    const chNo = parseInt(attrs['tvg-chno'] || attrs['channel-id'] || '', 10);
+    const cu = (attrs['catchup'] || attrs['catchup-type'] || '').toLowerCase();
+    const days = parseInt(attrs['catchup-days'] || attrs['tvg-rec'] || '', 10);
+    const kbps = parseInt(attrs['x-bitrate'] || '', 10);
+
+    channels.push({
+      id: `${sourceId}-ch-${idx}`,
+      sourceId,
+      sourceName,
+      name,
+      url,
+      tvgId: attrs['tvg-id'] || undefined,
+      tvgName: attrs['tvg-name'] || undefined,
+      logo: attrs['tvg-logo'] || undefined,
+      group,
+      channelNumber: Number.isFinite(chNo) ? chNo : undefined,
+      userAgent: vlcUa || attrs['http-user-agent'] || undefined,
+      referrer: vlcRef || attrs['http-referrer'] || undefined,
+      catchup: cu === 'default' || cu === 'append' || cu === 'shift' || cu === 'flussonic' ? cu : undefined,
+      catchupSource: attrs['catchup-source'] || undefined,
+      catchupDays: Number.isFinite(days) ? days : undefined,
+      bitrateKbps: Number.isFinite(kbps) && kbps > 0 ? kbps : undefined,
+      quality: inferQuality(name, attrs['x-resolution'], Number.isFinite(kbps) ? kbps : undefined),
+      isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group),
+      health: 'unknown',
+    });
+    extinf = ''; extgrp = ''; vlcUa = undefined; vlcRef = undefined;
+  }
+  return { channels, epgUrl };
 }
 
-function parseTxtPlaylist(
-  content: string,
-  sourceId: string,
-  sourceName: string,
-): ParsedM3U {
-  const lines = content.split(/\r?\n/);
-  const channels: ChannelRoute[] = [];
-  let currentGroup = '默认分组';
-  let seq = 0;
+export function buildMirrorCandidates(url: string): string[] {
+  const m =
+    url.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i) ??
+    url.match(/^https?:\/\/(?:gcore|fastly|cdn)\.jsdelivr\.net\/gh\/([^/]+)\/([^@]+)@([^/]+)\/(.+)$/i);
+  if (!m) return [url];
+  const [, owner, repo, branch, p] = m;
+  return Array.from(
+    new Set([
+      `https://gcore.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
+      `https://fastly.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
+      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
+      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${p}`,
+    ]),
+  );
+}
 
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const commaIdx = line.indexOf(',');
-    if (commaIdx < 0) continue;
-    const left = line.slice(0, commaIdx).trim();
-    const right = line.slice(commaIdx + 1).trim();
-    if (right === '#genre#') {
-      currentGroup = left || '默认分组';
-      continue;
-    }
-    if (/^(https?|rtmp|rtsp|udp|rtp):\/\//i.test(right)) {
-      seq += 1;
-      const name = left || `频道 ${seq}`;
-      channels.push({
-        id: `${sourceId}-txt-${seq}`,
-        sourceId,
-        sourceName,
-        name,
-        url: right,
-        group: currentGroup,
-        channelNumber: seq,
-        quality: extractQualityLabel(name),
-        health: 'unknown',
-      });
-    }
+export async function fetchTextWithMirrors(url: string): Promise<string> {
+  let lastErr: unknown;
+  for (const c of buildMirrorCandidates(url)) {
+    try { return await fetchNativeOrWeb(c); } catch (e) { lastErr = e; }
   }
-  return { channels };
+  throw lastErr ?? new Error('拉取失败');
 }

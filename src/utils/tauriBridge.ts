@@ -1,9 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
 export interface DlnaDeviceInfo {
   id: string;
   location: string;
@@ -12,119 +8,75 @@ export interface DlnaDeviceInfo {
   control_url: string;
 }
 
-export function isDevServerProxyAvailable(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    !isTauriRuntime() &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  );
+export interface ProbeOutcome {
+  ok: boolean;
+  latencyMs: number;
+  skipped?: boolean;
 }
 
-export function buildPlayableUrl(
-  url: string,
-  userAgent?: string,
-  referrer?: string,
-): string {
-  if (!url || !/^https?:\/\//i.test(url)) return url;
-  if (!isDevServerProxyAvailable()) return url;
+export const isTauriRuntime = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+export const isDevServerProxyAvailable = (): boolean =>
+  typeof window !== 'undefined' && !isTauriRuntime() && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export function buildPlayableUrl(url: string, userAgent?: string, referrer?: string): string {
+  if (!url || !/^https?:\/\//i.test(url) || !isDevServerProxyAvailable()) return url;
   const q = new URLSearchParams({ url });
   if (userAgent) q.set('ua', userAgent);
   if (referrer) q.set('ref', referrer);
   return `/api/proxy?${q.toString()}`;
 }
 
-export async function probeUrlUnified(
-  url: string,
-  ua = 'NexusTV/0.3.0',
-): Promise<{ ok: boolean; latencyMs: number; skipped?: boolean }> {
+export async function probeUrlsBatchUnified(urls: string[], ua = 'NexusTV/0.3.0', concurrency = 64): Promise<ProbeOutcome[]> {
+  if (urls.length === 0) return [];
   if (isTauriRuntime()) {
-    const res = await invoke<{ ok: boolean; status: number; latency_ms: number }>(
-      'probe_url_native',
-      { url, ua },
-    );
-    return { ok: res.ok, latencyMs: res.latency_ms };
+    const res = await invoke<Array<{ ok: boolean; latency_ms: number }>>('probe_urls_batch_native', { urls, ua, concurrency });
+    return res.map((r) => ({ ok: r.ok, latencyMs: r.latency_ms }));
   }
   if (isDevServerProxyAvailable()) {
-    const q = new URLSearchParams({ url, ua });
-    const res = await fetch(`/api/probe?${q.toString()}`);
-    const data = (await res.json()) as { ok: boolean; latencyMs: number };
-    return { ok: data.ok, latencyMs: data.latencyMs };
+    const res = await fetch('/api/probe-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urls, ua, concurrency }),
+    });
+    if (res.ok) return (await res.json()) as ProbeOutcome[];
   }
-  return { ok: true, latencyMs: 0, skipped: true };
+  return urls.map(() => ({ ok: true, latencyMs: 0, skipped: true }));
 }
 
-export async function fetchNativeOrWeb(url: string): Promise<string> {
-  if (isTauriRuntime()) {
-    return invoke<string>('fetch_url_native', { url });
-  }
-  const target = isDevServerProxyAvailable() ? buildPlayableUrl(url) : url;
-  const res = await fetch(target, { cache: 'no-store' });
+export async function probeUrlUnified(url: string, ua = 'NexusTV/0.3.0'): Promise<ProbeOutcome> {
+  return (await probeUrlsBatchUnified([url], ua, 1))[0] ?? { ok: false, latencyMs: 3200 };
+}
+
+export async function fetchNativeOrWeb(url: string, ua?: string): Promise<string> {
+  if (isTauriRuntime()) return invoke<string>('fetch_url_native', { url });
+  const res = await fetch(isDevServerProxyAvailable() ? buildPlayableUrl(url, ua) : url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
 
-export async function launchMpvExternal(params: {
-  url: string;
-  title: string;
-  userAgent?: string;
-  referrer?: string;
-}): Promise<void> {
-  if (!isTauriRuntime()) {
-    throw new Error('外部 libmpv 联动仅在 Tauri 桌面端可用（当前为浏览器预览模式）');
-  }
-  return invoke('launch_mpv_player', {
-    url: params.url,
-    title: params.title,
-    userAgent: params.userAgent ?? null,
-    referrer: params.referrer ?? null,
-  });
+export async function launchMpvExternal(p: { url: string; title: string; userAgent?: string; referrer?: string }): Promise<void> {
+  if (!isTauriRuntime()) throw new Error('外部 libmpv 联动仅在 Tauri 桌面端可用');
+  return invoke('launch_mpv_player', { url: p.url, title: p.title, userAgent: p.userAgent ?? null, referrer: p.referrer ?? null });
 }
 
 export async function discoverDlnaDevices(): Promise<DlnaDeviceInfo[]> {
   if (!isTauriRuntime()) {
-    return [
-      {
-        id: 'demo-tv-1',
-        location: 'http://192.168.1.88:49152/description.xml',
-        friendly_name: '客厅电视 (Web 预览模拟设备)',
-        host: '192.168.1.88',
-        control_url: 'http://192.168.1.88:49152/upnp/control/AVTransport1',
-      },
-    ];
+    return [{ id: 'demo-tv-1', location: 'http://192.168.1.88:49152/description.xml', friendly_name: '客厅电视 (Web 预览模拟设备)', host: '192.168.1.88', control_url: 'http://192.168.1.88:49152/upnp/control/AVTransport1' }];
   }
   return invoke<DlnaDeviceInfo[]>('discover_dlna_devices');
 }
 
-export async function castDlnaStream(params: {
-  controlUrl: string;
-  streamUrl: string;
-  title: string;
-}): Promise<void> {
-  if (!isTauriRuntime()) return;
-  return invoke('cast_dlna_stream', {
-    controlUrl: params.controlUrl,
-    streamUrl: params.streamUrl,
-    title: params.title,
-  });
-}
-
-export async function startScriptServiceNative(params: {
-  id: string;
-  command: string;
-  args: string[];
-}): Promise<void> {
-  if (!isTauriRuntime()) return;
-  return invoke('start_script_service', params);
-}
-
-export async function stopScriptServiceNative(id: string): Promise<void> {
-  if (!isTauriRuntime()) return;
-  return invoke('stop_script_service', { id });
-}
-
-export async function openOfficialWebviewNative(url: string, title: string): Promise<void> {
-  if (isTauriRuntime()) {
-    return invoke('open_official_webview', { url, title });
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
+export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string; title: string }) => {
+  if (isTauriRuntime()) await invoke('cast_dlna_stream', p);
+};
+export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => {
+  if (isTauriRuntime()) await invoke('start_script_service', p);
+};
+export const stopScriptServiceNative = async (id: string) => {
+  if (isTauriRuntime()) await invoke('stop_script_service', { id });
+};
+export const openOfficialWebviewNative = async (url: string, title: string) => {
+  if (isTauriRuntime()) await invoke('open_official_webview', { url, title });
+  else window.open(url, '_blank', 'noopener,noreferrer');
+};
