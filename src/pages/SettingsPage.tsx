@@ -1,19 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { Download, Globe, Lock, RotateCcw, Shield, Sliders, Upload } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { UI } from '../types/iptv';
 
 export const SettingsPage: React.FC = () => {
   const { playerSettings, updatePlayerSettings, globalHeaders, updateGlobalHeaders, pinHash, setPinLock, clearPinLock, lockApp, exportBackupJson, importBackupJson, resetDemoData } =
-    useAppStore(
-      useShallow((s) => ({
-        playerSettings: s.playerSettings, updatePlayerSettings: s.updatePlayerSettings,
-        globalHeaders: s.globalHeaders, updateGlobalHeaders: s.updateGlobalHeaders,
-        pinHash: s.pinHash, setPinLock: s.setPinLock, clearPinLock: s.clearPinLock, lockApp: s.lockApp,
-        exportBackupJson: s.exportBackupJson, importBackupJson: s.importBackupJson, resetDemoData: s.resetDemoData,
-      })),
-    );
+    useAppStore();
 
   const [uaDraft, setUaDraft] = useState<string | null>(null);
   const [headersDraft, setHeadersDraft] = useState<string | null>(null);

@@ -1,19 +1,10 @@
 import React from 'react';
 import { Maximize2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { VideoSurface } from './VideoSurface';
 
 export const MiniPlayer: React.FC = () => {
-  const { activeRoute, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, setFullscreenPlayer, setIsPlaying, stopPlayback, updatePlayerSettings } =
-    useAppStore(
-      useShallow((s) => ({
-        activeRoute: s.activeRoute, activePlayUrl: s.activePlayUrl, isFullscreenPlayer: s.isFullscreenPlayer,
-        isPlaying: s.isPlaying, playerSettings: s.playerSettings, globalHeaders: s.globalHeaders,
-        setFullscreenPlayer: s.setFullscreenPlayer, setIsPlaying: s.setIsPlaying,
-        stopPlayback: s.stopPlayback, updatePlayerSettings: s.updatePlayerSettings,
-      })),
-    );
+  const { activeRoute, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, setFullscreenPlayer, setIsPlaying, stopPlayback, updatePlayerSettings } = useAppStore();
 
   if (!activeRoute || !activePlayUrl || isFullscreenPlayer) return null;
 

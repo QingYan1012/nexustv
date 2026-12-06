@@ -8,6 +8,7 @@ import { buildCatchupUrl, buildEpgIndex, findActiveProgram, formatTimeHM, parseX
 import { extractPlaylistLinksFromHtml } from '../indexExtractor.ts';
 import { buildMirrorCandidates, parseM3U } from '../m3uParser.ts';
 import { buildRegionMirrors, isPublicHttpUrl, isRouteCompatibleWithRegion } from '../networkEnv.ts';
+import { mergeRepoStatusIntoPresets, STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute, EpgProgram } from '../../types/iptv.ts';
 
 test('channelMergeKey & applyNameCleaner handle CCTV variants and malformed regex safely', () => {
@@ -135,6 +136,25 @@ test('SSRF, region routing, mirror candidates, and HTML link extractor enforce s
     'https://epg.51zmt.top:8001/list/cn.m3u',
     'https://example.com/tv.txt?v=1',
   ]);
+});
+
+test('mergeRepoStatusIntoPresets includes cn_hq/cn_ipv4/zh/multi and discovers dynamic repo categories', () => {
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'cn_hq' && p.url.endsWith('/cn_hq.m3u')));
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'cn_ipv4'));
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'zh'));
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'multi'));
+
+  const { presets, updatedAt } = mergeRepoStatusIntoPresets({
+    updated_at: '2026-12-05T13:03:54Z',
+    published_streams: 19402,
+    categories: {
+      cn_hq: { streams: 6439, subscription_url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_hq.m3u' },
+      sports_uhd: { streams: 88, subscription_url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/sports_uhd.m3u' },
+    },
+  });
+  assert.equal(updatedAt, '2026-12-05T13:03:54Z');
+  assert.equal(presets.find((p) => p.slug === 'cn_hq')?.streams, 6439);
+  assert.equal(presets.find((p) => p.slug === 'sports_uhd')?.streams, 88);
 });
 
 test('Codebase Gate: >50% production LOC reduction (<4,061 lines) with clean single-statement formatting', () => {

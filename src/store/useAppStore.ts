@@ -359,11 +359,17 @@ export const useAppStore = create<AppStore>((set, get) => {
     removeSource: (id) => { set((s) => ({ sources: s.sources.filter((x) => x.id !== id), channels: s.channels.filter((c) => c.sourceId !== id) })); persistNow(); },
 
     addM3uSource: async ({ name, url, rawContent, epgUrl }) => {
-      const id = `src-${Date.now()}`;
-      const title = name.trim() || '自定义 M3U 订阅源';
-      set((s) => ({ sources: [{ id, name: title, type: rawContent ? 'm3u_file' : 'm3u_url', url: url?.trim(), epgUrl: epgUrl?.trim(), enabled: true, autoRefreshHours: 6, channelCount: 0, status: 'syncing' }, ...s.sources] }));
+      const trimmedUrl = url?.trim();
+      const existing = trimmedUrl ? get().sources.find((x) => x.url === trimmedUrl) : undefined;
+      const id = existing?.id ?? `src-${Date.now()}`;
+      const title = name.trim() || existing?.name || '自定义 M3U 订阅源';
+      set((s) => ({
+        sources: existing
+          ? s.sources.map((x) => (x.id === id ? { ...x, name: title, status: 'syncing', errorMessage: undefined } : x))
+          : [{ id, name: title, type: rawContent ? 'm3u_file' : 'm3u_url', url: trimmedUrl, epgUrl: epgUrl?.trim(), enabled: true, autoRefreshHours: 6, channelCount: 0, status: 'syncing' }, ...s.sources],
+      }));
       try {
-        const finalEpg = await syncM3uContent(id, title, rawContent ?? (url ? await fetchMirrored(url) : ''), epgUrl);
+        const finalEpg = await syncM3uContent(id, title, rawContent ?? (trimmedUrl ? await fetchMirrored(trimmedUrl) : ''), epgUrl);
         if (finalEpg) void get().refreshEpgFromUrl(finalEpg).catch(() => 0);
       } catch (err) {
         set((s) => ({ importVerifyStatus: null, sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'error', errorMessage: err instanceof Error ? err.message : '同步失败' } : x)) }));

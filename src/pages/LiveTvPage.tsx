@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, Grid, History, Layers, List, Play, Search, Star } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { VideoSurface } from '../components/VideoSurface';
 import { VirtualList } from '../components/VirtualList';
 import { useAppStore } from '../store/useAppStore';
@@ -12,16 +11,7 @@ export const LiveTvPage: React.FC = () => {
     favorites, hiddenGroups, liveViewMode, playerSettings, globalHeaders, activePlayUrl,
     getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel,
     playChannel, toggleFavorite, toggleGroupHidden, setLiveViewMode,
-  } = useAppStore(
-    useShallow((s) => ({
-      favorites: s.favorites, hiddenGroups: s.hiddenGroups, liveViewMode: s.liveViewMode,
-      playerSettings: s.playerSettings, globalHeaders: s.globalHeaders, activePlayUrl: s.activePlayUrl,
-      getMergedChannels: s.getMergedChannels, getGroups: s.getGroups, getCurrentProgram: s.getCurrentProgram,
-      getProgramsForChannel: s.getProgramsForChannel, playChannel: s.playChannel, toggleFavorite: s.toggleFavorite,
-      toggleGroupHidden: s.toggleGroupHidden, setLiveViewMode: s.setLiveViewMode,
-      ch: s.channels, src: s.sources, rules: s.cleanerRules,
-    })),
-  );
+  } = useAppStore();
 
   const [selectedGroup, setSelectedGroup] = useState('ALL');
   const [query, setQuery] = useState('');

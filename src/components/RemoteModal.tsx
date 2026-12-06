@@ -1,16 +1,10 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Pause, Play, QrCode, Smartphone, Volume2, VolumeX } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 
 export const RemoteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
-  const { activeRoute, isPlaying, setIsPlaying, zapChannel, playerSettings, updatePlayerSettings } = useAppStore(
-    useShallow((s) => ({
-      activeRoute: s.activeRoute, isPlaying: s.isPlaying, setIsPlaying: s.setIsPlaying,
-      zapChannel: s.zapChannel, playerSettings: s.playerSettings, updatePlayerSettings: s.updatePlayerSettings,
-    })),
-  );
+  const { activeRoute, isPlaying, setIsPlaying, zapChannel, playerSettings, updatePlayerSettings } = useAppStore();
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="max-w-sm" title={<><Smartphone className="h-5 w-5 text-cyan-400" /><span>手机扫码遥控器</span></>}>

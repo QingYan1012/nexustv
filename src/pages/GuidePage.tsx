@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarRange, History, Play, RefreshCw } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { VideoSurface } from '../components/VideoSurface';
 import { VirtualList } from '../components/VirtualList';
 import { useAppStore } from '../store/useAppStore';
@@ -12,14 +11,7 @@ const TOTAL_WIDTH = WINDOW_HOURS * 60 * PX_PER_MIN;
 
 export const GuidePage: React.FC = () => {
   const { epgPrograms, playerSettings, activePlayUrl, getMergedChannels, getProgramsForChannel, playChannel, oneClickRefreshEpg } =
-    useAppStore(
-      useShallow((s) => ({
-        epgPrograms: s.epgPrograms, playerSettings: s.playerSettings, activePlayUrl: s.activePlayUrl,
-        getMergedChannels: s.getMergedChannels, getProgramsForChannel: s.getProgramsForChannel,
-        playChannel: s.playChannel, oneClickRefreshEpg: s.oneClickRefreshEpg,
-        ch: s.channels, src: s.sources, fav: s.favorites, rules: s.cleanerRules,
-      })),
-    );
+    useAppStore();
 
   const [now, setNow] = useState(() => Date.now());
   const [syncing, setSyncing] = useState(false);

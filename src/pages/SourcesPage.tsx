@@ -1,10 +1,10 @@
-import React, { useRef, useState } from 'react';
-import { Database, Globe, Play, Plus, RefreshCw, Scissors, Terminal, Trash2, Upload } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Database, Globe, Play, Plus, RefreshCw, Scissors, Terminal, Trash2, Upload } from 'lucide-react';
 import { PublicIndexModal } from '../components/PublicIndexModal';
-import { EPG_PRESETS, STREAMTV_SOURCE_PRESETS } from '../data/presets';
+import { EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_SOURCE_PRESETS, STREAMTV_STATUS_URL, type StreamTvPreset } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
 import { UI } from '../types/iptv';
+import { fetchTextWithMirrors } from '../utils/m3uParser';
 
 export const SourcesPage: React.FC = () => {
   const {
@@ -13,22 +13,7 @@ export const SourcesPage: React.FC = () => {
     setIndexPagesText, autoDiscoverOpenSources, addM3uSource, addXtreamSource, refreshSource, toggleSourceEnabled,
     removeSource, setSourceRefreshHours, refreshEpgFromUrl, addCleanerRule, toggleCleanerRule, removeCleanerRule,
     addScriptService, toggleScriptService, removeScriptService,
-  } = useAppStore(
-    useShallow((s) => ({
-      sources: s.sources, cleanerRules: s.cleanerRules, scriptServices: s.scriptServices,
-      networkRegion: s.networkRegion, detectedRegion: s.detectedRegion, verifyOnImport: s.verifyOnImport,
-      pruneOfflineOnImport: s.pruneOfflineOnImport, importVerifyStatus: s.importVerifyStatus,
-      indexPagesText: s.indexPagesText, discoverProgress: s.discoverProgress,
-      setNetworkRegion: s.setNetworkRegion, setVerifyOnImport: s.setVerifyOnImport,
-      setPruneOfflineOnImport: s.setPruneOfflineOnImport, setIndexPagesText: s.setIndexPagesText,
-      autoDiscoverOpenSources: s.autoDiscoverOpenSources, addM3uSource: s.addM3uSource,
-      addXtreamSource: s.addXtreamSource, refreshSource: s.refreshSource, toggleSourceEnabled: s.toggleSourceEnabled,
-      removeSource: s.removeSource, setSourceRefreshHours: s.setSourceRefreshHours,
-      refreshEpgFromUrl: s.refreshEpgFromUrl, addCleanerRule: s.addCleanerRule,
-      toggleCleanerRule: s.toggleCleanerRule, removeCleanerRule: s.removeCleanerRule,
-      addScriptService: s.addScriptService, toggleScriptService: s.toggleScriptService, removeScriptService: s.removeScriptService,
-    })),
-  );
+  } = useAppStore();
 
   const [tab, setTab] = useState<'m3u' | 'xtream' | 'epg'>('m3u');
   const [name, setName] = useState('');
@@ -41,6 +26,9 @@ export const SourcesPage: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [indexModalOpen, setIndexModalOpen] = useState(false);
+  const [repoPresets, setRepoPresets] = useState<StreamTvPreset[]>(STREAMTV_SOURCE_PRESETS);
+  const [repoUpdatedAt, setRepoUpdatedAt] = useState<string | undefined>();
+  const [syncingRepo, setSyncingRepo] = useState(false);
   const [rulePat, setRulePat] = useState('');
   const [ruleRep, setRuleRep] = useState('');
   const [svcName, setSvcName] = useState('');
@@ -48,11 +36,41 @@ export const SourcesPage: React.FC = () => {
   const [svcArgs, setSvcArgs] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    fetchTextWithMirrors(STREAMTV_STATUS_URL)
+      .then((txt) => {
+        if (!active) return;
+        const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
+        setRepoPresets(presets);
+        setRepoUpdatedAt(updatedAt);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const syncRepoCatalog = async () => {
+    setSyncingRepo(true);
+    try {
+      const txt = await fetchTextWithMirrors(`${STREAMTV_STATUS_URL}?t=${Date.now()}`);
+      const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
+      setRepoPresets(presets);
+      setRepoUpdatedAt(updatedAt);
+      setFeedback(`已同步仓库最新目录（共 ${presets.length} 个分类源）`);
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : '拉取仓库目录失败');
+    } finally {
+      setSyncingRepo(false);
+    }
+  };
+
   const runTask = async (fn: () => Promise<string>) => {
     setBusy(true);
     setFeedback(null);
     try { setFeedback(await fn()); } catch (e) { setFeedback(e instanceof Error ? e.message : '操作失败'); } finally { setBusy(false); }
   };
+
+  const subscribedUrls = new Set(sources.map((s) => s.url).filter(Boolean));
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -82,17 +100,35 @@ export const SourcesPage: React.FC = () => {
             </div>
 
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <div className="mb-2 text-xs text-[var(--text-secondary)]">streamtv-sources 仓库一键订阅（自动集成 XMLTV 节目单）：</div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--text-secondary)]">
+                  streamtv-sources 仓库一键订阅（自动集成 XMLTV{repoUpdatedAt ? ` · 云端更新 ${repoUpdatedAt.slice(0, 16).replace('T', ' ')}` : ''}）：
+                </span>
+                <button onClick={() => void syncRepoCatalog()} disabled={syncingRepo || busy} className="inline-flex items-center gap-1 rounded-lg bg-blue-600/15 px-2.5 py-1 text-[11px] font-semibold text-blue-400 hover:bg-blue-600/25 disabled:opacity-50">
+                  <RefreshCw className={`h-3 w-3 ${syncingRepo ? 'animate-spin' : ''}`} /> 获取仓库新源
+                </button>
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {STREAMTV_SOURCE_PRESETS.map((p) => (
-                  <button key={p.id} disabled={busy} onClick={() => void runTask(async () => { await addM3uSource({ name: p.label, url: p.url, epgUrl: p.epgUrl }); return `已订阅「${p.label}」`; })} className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs hover:border-blue-500/50 disabled:opacity-50">
-                    <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-400">{p.tag}</span><span>{p.label}</span>
-                  </button>
-                ))}
+                {repoPresets.map((p) => {
+                  const added = subscribedUrls.has(p.url);
+                  return (
+                    <button
+                      key={p.id}
+                      disabled={busy}
+                      onClick={() => void runTask(async () => { await addM3uSource({ name: p.label, url: p.url, epgUrl: p.epgUrl }); return `${added ? '已刷新' : '已订阅'}「${p.label}」`; })}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition disabled:opacity-50 ${added ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-blue-500/50'}`}
+                    >
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${p.tag === '高码' || p.tag === '新源' ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/15 text-blue-400'}`}>{p.tag}</span>
+                      <span>{p.label}</span>
+                      {p.streams ? <span className="text-[10px] text-[var(--text-muted)] tabular-nums">{p.streams}</span> : null}
+                      {added && <Check className="h-3 w-3 text-emerald-400" />}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="源名称 (如：国内聚合源)" className={UI.input} />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="源名称 (如：国内高码聚合源)" className={UI.input} />
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="M3U / M3U8 / TXT 订阅链接 (支持 GitHub Raw 自动镜像)" className={UI.input} />
             <textarea value={rawText} onChange={(e) => setRawText(e.target.value)} rows={3} placeholder="或者直接粘贴 #EXTM3U / #genre# 文本内容..." className={UI.input} />
 
@@ -115,19 +151,13 @@ export const SourcesPage: React.FC = () => {
             <input value={xtHost} onChange={(e) => setXtHost(e.target.value)} placeholder="服务器地址 (http://host:port)" className={UI.input} />
             <input value={xtUser} onChange={(e) => setXtUser(e.target.value)} placeholder="用户名" className={UI.input} />
             <input type="password" value={xtPass} onChange={(e) => setXtPass(e.target.value)} placeholder="密码" className={UI.input} />
-            <button onClick={() => { if (xtHost.trim() && xtUser.trim()) void runTask(async () => { await addXtreamSource({ name: name || 'Xtream 服务', host: xtHost, username: xtUser, password: xtPass }); return 'Xtream API 频道同步完成'; }); }} disabled={busy} className={`${UI.btnPrimary} sm:col-span-2`}>
-              连接并同步 Xtream 频道
-            </button>
+            <button onClick={() => { if (xtHost.trim() && xtUser.trim()) void runTask(async () => { await addXtreamSource({ name: name || 'Xtream 服务', host: xtHost, username: xtUser, password: xtPass }); return 'Xtream API 频道同步完成'; }); }} disabled={busy} className={`${UI.btnPrimary} sm:col-span-2`}>连接并同步 Xtream 频道</button>
           </div>
         )}
 
         {tab === 'epg' && (
           <div className="mt-4 space-y-3">
-            <div className="flex flex-wrap gap-1.5">
-              {EPG_PRESETS.map((p) => (
-                <button key={p.url} onClick={() => setEpgInput(p.url)} className={UI.pill(epgInput === p.url)}>{p.label}</button>
-              ))}
-            </div>
+            <div className="flex flex-wrap gap-1.5">{EPG_PRESETS.map((p) => <button key={p.url} onClick={() => setEpgInput(p.url)} className={UI.pill(epgInput === p.url)}>{p.label}</button>)}</div>
             <div className="flex gap-2">
               <input value={epgInput} onChange={(e) => setEpgInput(e.target.value)} placeholder="XMLTV (.xml / .xml.gz) 地址" className={UI.input} />
               <button disabled={busy} onClick={() => void runTask(async () => `成功解析 ${await refreshEpgFromUrl(epgInput)} 条 EPG 节目单`)} className={`${UI.btnPrimary} shrink-0`}>同步节目单</button>

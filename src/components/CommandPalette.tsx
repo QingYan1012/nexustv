@@ -1,16 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Search, Sparkles } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 
 export const CommandPalette: React.FC = () => {
-  const { open, setOpen, getMergedChannels, getCurrentProgram, playChannel } = useAppStore(
-    useShallow((s) => ({
-      open: s.commandPaletteOpen, setOpen: s.setCommandPaletteOpen, getMergedChannels: s.getMergedChannels,
-      getCurrentProgram: s.getCurrentProgram, playChannel: s.playChannel,
-      ch: s.channels, src: s.sources, fav: s.favorites, rules: s.cleanerRules,
-    })),
-  );
+  const { commandPaletteOpen: open, setCommandPaletteOpen: setOpen, getMergedChannels, getCurrentProgram, playChannel } = useAppStore();
   const [query, setQuery] = useState('');
 
   useEffect(() => {

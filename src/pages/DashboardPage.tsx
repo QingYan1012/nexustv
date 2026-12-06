@@ -1,18 +1,10 @@
 import React, { useMemo } from 'react';
 import { Activity, Clock, Database, Flame, Play, Radio, RefreshCw, Sparkles, Star, Tv } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 
 export const DashboardPage: React.FC = () => {
   const { favorites, history, probing, probeProgress, getMergedChannels, getEnabledChannels, getCurrentProgram, playChannel, runHealthProbe, setActiveTab } =
-    useAppStore(
-      useShallow((s) => ({
-        favorites: s.favorites, history: s.history, probing: s.probing, probeProgress: s.probeProgress,
-        getMergedChannels: s.getMergedChannels, getEnabledChannels: s.getEnabledChannels,
-        getCurrentProgram: s.getCurrentProgram, playChannel: s.playChannel, runHealthProbe: s.runHealthProbe,
-        setActiveTab: s.setActiveTab, ch: s.channels, src: s.sources, rules: s.cleanerRules,
-      })),
-    );
+    useAppStore();
 
   const enabledRoutes = getEnabledChannels();
   const merged = getMergedChannels();

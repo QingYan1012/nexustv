@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cast, ChevronDown, ChevronLeft, ChevronUp, ExternalLink, History, ListVideo, Minimize2, Pause, PictureInPicture2, Play, RefreshCw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { formatTimeHM } from '../utils/epgParser';
 import { launchMpvExternal } from '../utils/tauriBridge';
@@ -13,17 +12,7 @@ export const PlayerOverlay: React.FC = () => {
     activeChannelKey, activeRoute, activeCatchupProgram, activePlayUrl, isFullscreenPlayer, isPlaying,
     playerSettings, globalHeaders, getMergedChannels, getCurrentProgram, playChannel, switchRoute,
     autoFailoverRoute, setFullscreenPlayer, setIsPlaying, stopPlayback, zapChannel, toggleFavorite, updatePlayerSettings,
-  } = useAppStore(
-    useShallow((s) => ({
-      activeChannelKey: s.activeChannelKey, activeRoute: s.activeRoute, activeCatchupProgram: s.activeCatchupProgram,
-      activePlayUrl: s.activePlayUrl, isFullscreenPlayer: s.isFullscreenPlayer, isPlaying: s.isPlaying,
-      playerSettings: s.playerSettings, globalHeaders: s.globalHeaders, getMergedChannels: s.getMergedChannels,
-      getCurrentProgram: s.getCurrentProgram, playChannel: s.playChannel, switchRoute: s.switchRoute,
-      autoFailoverRoute: s.autoFailoverRoute, setFullscreenPlayer: s.setFullscreenPlayer, setIsPlaying: s.setIsPlaying,
-      stopPlayback: s.stopPlayback, zapChannel: s.zapChannel, toggleFavorite: s.toggleFavorite,
-      updatePlayerSettings: s.updatePlayerSettings, ch: s.channels, src: s.sources, fav: s.favorites, rules: s.cleanerRules,
-    })),
-  );
+  } = useAppStore();
 
   const [osdVisible, setOsdVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);

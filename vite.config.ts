@@ -94,8 +94,16 @@ function nexusDevProxyPlugin(): Plugin {
           res.statusCode = up.status;
           const p = new URL(up.url || target).pathname.toLowerCase();
 
-          if ((p.endsWith('.m3u8') || ct.toLowerCase().includes('mpegurl')) && up.ok) {
+          const looksLikeHlsManifest =
+            p.endsWith('.m3u8') || (!p.endsWith('.m3u') && !p.endsWith('.txt') && ct.toLowerCase().includes('vnd.apple.mpegurl'));
+
+          if (looksLikeHlsManifest && up.ok) {
             if (ct) res.setHeader('Content-Type', ct);
+            const rawText = await up.text();
+            if (!rawText.includes('#EXT-X-TARGETDURATION') && !rawText.includes('#EXT-X-STREAM-INF')) {
+              res.end(rawText);
+              return;
+            }
             const base = up.url || target;
             const wrap = (u: string) => {
               const abs = new URL(u, base).toString();
@@ -104,7 +112,7 @@ function nexusDevProxyPlugin(): Plugin {
               if (ref) sp.set('ref', ref);
               return `/api/proxy?${sp.toString()}`;
             };
-            const body = (await up.text()).split(/\r?\n/).map((line) => {
+            const body = rawText.split(/\r?\n/).map((line) => {
               const t = line.trim();
               if (!t || t.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_m, u) => { try { return `URI="${wrap(u)}"`; } catch { return `URI="${u}"`; } });
               try { return wrap(t); } catch { return line; }

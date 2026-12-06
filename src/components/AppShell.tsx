@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { CalendarRange, Database, Film, Home, Lock, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, Radio, Search, Settings, Smartphone, Sun, Tv } from 'lucide-react';
-import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import type { NavTab } from '../types/iptv';
 import { NexusLogo } from './NexusLogo';
@@ -25,14 +24,7 @@ const MOBILE_NAV: Array<{ id: NavTab; label: string; icon: React.FC<{ className?
 ];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { activeTab, setActiveTab, sidebarCompact, toggleSidebarCompact, theme, setTheme, tvMode, toggleTvMode, setCommandPaletteOpen, pinHash, lockApp } =
-    useAppStore(
-      useShallow((s) => ({
-        activeTab: s.activeTab, setActiveTab: s.setActiveTab, sidebarCompact: s.sidebarCompact, toggleSidebarCompact: s.toggleSidebarCompact,
-        theme: s.theme, setTheme: s.setTheme, tvMode: s.tvMode, toggleTvMode: s.toggleTvMode,
-        setCommandPaletteOpen: s.setCommandPaletteOpen, pinHash: s.pinHash, lockApp: s.lockApp,
-      })),
-    );
+  const { activeTab, setActiveTab, sidebarCompact, toggleSidebarCompact, theme, setTheme, tvMode, toggleTvMode, setCommandPaletteOpen, pinHash, lockApp } = useAppStore();
   const [remoteOpen, setRemoteOpen] = useState(false);
   const currentTitle = DESKTOP_NAV.find((n) => n.id === activeTab)?.label ?? 'NexusTV';
 
