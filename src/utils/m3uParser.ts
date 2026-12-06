@@ -1,3 +1,4 @@
+import { createStringInterner, sanitizeMediaUrl } from '../contracts.ts';
 import type { ChannelRoute } from '../types/iptv.ts';
 import { fetchNativeOrWeb } from './tauriBridge.ts';
 
@@ -51,6 +52,9 @@ function scanAttrs(header: string): Record<string, string> {
 }
 
 export function parseM3U(content: string, sourceId: string, sourceName: string): ParsedPlaylist {
+  const intern = createStringInterner(8192);
+  const sId = intern(sourceId);
+  const sName = intern(sourceName);
   let pos = content.charCodeAt(0) === 0xfeff ? 1 : 0;
   const len = content.length;
   const channels: ChannelRoute[] = [];
@@ -70,13 +74,17 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
       if (comma <= 0) continue;
       const left = line.slice(0, comma).trim();
       const right = line.slice(comma + 1).trim();
-      if (right.toLowerCase() === '#genre#') { group = left || '默认分组'; continue; }
+      if (right.toLowerCase() === '#genre#') {
+        group = intern(left || '默认分组');
+        continue;
+      }
       for (const part of right.includes('#http') ? right.split('#') : [right]) {
-        const [url, label] = splitDollarLabel(part.trim());
-        if (!STREAM_PROTO_RE.test(url)) continue;
-        const name = label && !left.includes(label) ? `${left} (${label})` : left;
+        const [rawUrl, label] = splitDollarLabel(part.trim());
+        const url = sanitizeMediaUrl(rawUrl);
+        if (!url || !STREAM_PROTO_RE.test(url)) continue;
+        const name = intern(label && !left.includes(label) ? `${left} (${label})` : left);
         channels.push({
-          id: `${sourceId}-txt-${++idx}`, sourceId, sourceName, name, url, group,
+          id: `${sId}-txt-${++idx}`, sourceId: sId, sourceName: sName, name, url, group,
           quality: inferQuality(name), isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group), health: 'unknown',
         });
       }
@@ -125,8 +133,9 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
       continue;
     }
 
-    const [url, label] = splitDollarLabel(line);
-    if (!STREAM_PROTO_RE.test(url)) continue;
+    const [rawUrl, label] = splitDollarLabel(line);
+    const url = sanitizeMediaUrl(rawUrl);
+    if (!url || !STREAM_PROTO_RE.test(url)) continue;
     idx++;
 
     let name = `频道 ${idx}`;
@@ -144,30 +153,31 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
     }
     if (label && !name.includes(label)) name = `${name} (${label})`;
 
-    const group = attrs['group-title'] || extgrp || '未分组';
+    const group = intern(attrs['group-title'] || extgrp || '未分组');
     const chNo = parseInt(attrs['tvg-chno'] || attrs['channel-id'] || '', 10);
     const cu = (attrs['catchup'] || attrs['catchup-type'] || '').toLowerCase();
     const days = parseInt(attrs['catchup-days'] || attrs['tvg-rec'] || '', 10);
     const kbps = parseInt(attrs['x-bitrate'] || '', 10);
+    const qual = inferQuality(name, attrs['x-resolution'], Number.isFinite(kbps) ? kbps : undefined);
 
     channels.push({
-      id: `${sourceId}-ch-${idx}`,
-      sourceId,
-      sourceName,
-      name,
+      id: `${sId}-ch-${idx}`,
+      sourceId: sId,
+      sourceName: sName,
+      name: intern(name),
       url,
-      tvgId: attrs['tvg-id'] || undefined,
-      tvgName: attrs['tvg-name'] || undefined,
-      logo: attrs['tvg-logo'] || undefined,
+      tvgId: attrs['tvg-id'] ? intern(attrs['tvg-id']) : undefined,
+      tvgName: attrs['tvg-name'] ? intern(attrs['tvg-name']) : undefined,
+      logo: attrs['tvg-logo'] ? intern(attrs['tvg-logo']) : undefined,
       group,
       channelNumber: Number.isFinite(chNo) ? chNo : undefined,
-      userAgent: vlcUa || attrs['http-user-agent'] || undefined,
-      referrer: vlcRef || attrs['http-referrer'] || undefined,
+      userAgent: vlcUa || attrs['http-user-agent'] ? intern((vlcUa || attrs['http-user-agent'])!) : undefined,
+      referrer: vlcRef || attrs['http-referrer'] ? intern((vlcRef || attrs['http-referrer'])!) : undefined,
       catchup: cu === 'default' || cu === 'append' || cu === 'shift' || cu === 'flussonic' ? cu : undefined,
       catchupSource: attrs['catchup-source'] || undefined,
       catchupDays: Number.isFinite(days) ? days : undefined,
       bitrateKbps: Number.isFinite(kbps) && kbps > 0 ? kbps : undefined,
-      quality: inferQuality(name, attrs['x-resolution'], Number.isFinite(kbps) ? kbps : undefined),
+      quality: qual,
       isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group),
       health: 'unknown',
     });

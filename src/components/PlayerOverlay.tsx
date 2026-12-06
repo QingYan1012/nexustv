@@ -3,7 +3,7 @@ import { Cast, ChevronDown, ChevronLeft, ChevronUp, ExternalLink, History, ListV
 import { useAppStore } from '../store/useAppStore';
 import { formatTimeHM } from '../utils/epgParser';
 import { launchMpvExternal } from '../utils/tauriBridge';
-import { CastModal } from './CastModal';
+import { CastModal } from './Overlays';
 import { VideoSurface } from './VideoSurface';
 import { VirtualList } from './VirtualList';
 

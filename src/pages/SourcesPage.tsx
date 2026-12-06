@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Database, Globe, Play, Plus, RefreshCw, Scissors, Terminal, Trash2, Upload } from 'lucide-react';
-import { PublicIndexModal } from '../components/PublicIndexModal';
+import { PublicIndexModal } from '../components/Overlays';
 import { EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_SOURCE_PRESETS, STREAMTV_STATUS_URL, type StreamTvPreset } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
 import { UI } from '../types/iptv';
@@ -19,9 +19,7 @@ export const SourcesPage: React.FC = () => {
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [rawText, setRawText] = useState('');
-  const [xtHost, setXtHost] = useState('');
-  const [xtUser, setXtUser] = useState('');
-  const [xtPass, setXtPass] = useState('');
+  const [xt, setXt] = useState({ host: '', user: '', pass: '' });
   const [epgInput, setEpgInput] = useState(EPG_PRESETS[0].url);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,39 +27,29 @@ export const SourcesPage: React.FC = () => {
   const [repoPresets, setRepoPresets] = useState<StreamTvPreset[]>(STREAMTV_SOURCE_PRESETS);
   const [repoUpdatedAt, setRepoUpdatedAt] = useState<string | undefined>();
   const [syncingRepo, setSyncingRepo] = useState(false);
-  const [rulePat, setRulePat] = useState('');
-  const [ruleRep, setRuleRep] = useState('');
-  const [svcName, setSvcName] = useState('');
-  const [svcCmd, setSvcCmd] = useState('python');
-  const [svcArgs, setSvcArgs] = useState('');
+  const [rule, setRule] = useState({ pat: '', rep: '' });
+  const [svc, setSvc] = useState({ name: '', cmd: 'python', args: '' });
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const applyRepoText = (txt: string) => {
+    const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
+    setRepoPresets(presets);
+    setRepoUpdatedAt(updatedAt);
+    return presets.length;
+  };
 
   useEffect(() => {
     let active = true;
-    fetchTextWithMirrors(STREAMTV_STATUS_URL)
-      .then((txt) => {
-        if (!active) return;
-        const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
-        setRepoPresets(presets);
-        setRepoUpdatedAt(updatedAt);
-      })
-      .catch(() => {});
+    fetchTextWithMirrors(STREAMTV_STATUS_URL).then((t) => { if (active) applyRepoText(t); }).catch(() => {});
     return () => { active = false; };
   }, []);
 
   const syncRepoCatalog = async () => {
     setSyncingRepo(true);
     try {
-      const txt = await fetchTextWithMirrors(`${STREAMTV_STATUS_URL}?t=${Date.now()}`);
-      const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
-      setRepoPresets(presets);
-      setRepoUpdatedAt(updatedAt);
-      setFeedback(`已同步仓库最新目录（共 ${presets.length} 个分类源）`);
-    } catch (e) {
-      setFeedback(e instanceof Error ? e.message : '拉取仓库目录失败');
-    } finally {
-      setSyncingRepo(false);
-    }
+      const count = applyRepoText(await fetchTextWithMirrors(`${STREAMTV_STATUS_URL}?t=${Date.now()}`));
+      setFeedback(`已同步仓库最新目录（共 ${count} 个分类源）`);
+    } catch (e) { setFeedback(e instanceof Error ? e.message : '拉取仓库目录失败'); } finally { setSyncingRepo(false); }
   };
 
   const runTask = async (fn: () => Promise<string>) => {
@@ -148,10 +136,10 @@ export const SourcesPage: React.FC = () => {
         {tab === 'xtream' && (
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="服务别名" className={UI.input} />
-            <input value={xtHost} onChange={(e) => setXtHost(e.target.value)} placeholder="服务器地址 (http://host:port)" className={UI.input} />
-            <input value={xtUser} onChange={(e) => setXtUser(e.target.value)} placeholder="用户名" className={UI.input} />
-            <input type="password" value={xtPass} onChange={(e) => setXtPass(e.target.value)} placeholder="密码" className={UI.input} />
-            <button onClick={() => { if (xtHost.trim() && xtUser.trim()) void runTask(async () => { await addXtreamSource({ name: name || 'Xtream 服务', host: xtHost, username: xtUser, password: xtPass }); return 'Xtream API 频道同步完成'; }); }} disabled={busy} className={`${UI.btnPrimary} sm:col-span-2`}>连接并同步 Xtream 频道</button>
+            <input value={xt.host} onChange={(e) => setXt({ ...xt, host: e.target.value })} placeholder="服务器地址 (http://host:port)" className={UI.input} />
+            <input value={xt.user} onChange={(e) => setXt({ ...xt, user: e.target.value })} placeholder="用户名" className={UI.input} />
+            <input type="password" value={xt.pass} onChange={(e) => setXt({ ...xt, pass: e.target.value })} placeholder="密码" className={UI.input} />
+            <button onClick={() => { if (xt.host.trim() && xt.user.trim()) void runTask(async () => { await addXtreamSource({ name: name || 'Xtream 服务', host: xt.host, username: xt.user, password: xt.pass }); return 'Xtream API 频道同步完成'; }); }} disabled={busy} className={`${UI.btnPrimary} sm:col-span-2`}>连接并同步 Xtream 频道</button>
           </div>
         )}
 
@@ -214,9 +202,9 @@ export const SourcesPage: React.FC = () => {
       <div className="glass-panel rounded-3xl p-4 sm:p-6">
         <h3 className="flex items-center gap-2 text-sm font-bold"><Scissors className="h-4 w-4 text-cyan-400" /> 台名清洗规则 (TiviMate Channel Names Editor)</h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px_auto]">
-          <input value={rulePat} onChange={(e) => setRulePat(e.target.value)} placeholder="匹配正则 (如 ^HK\s*\|\s*)" className={UI.input} />
-          <input value={ruleRep} onChange={(e) => setRuleRep(e.target.value)} placeholder="替换为 (留空即删除)" className={UI.input} />
-          <button onClick={() => { if (rulePat.trim()) { addCleanerRule({ pattern: rulePat.trim(), replacement: ruleRep, isRegex: true, enabled: true }); setRulePat(''); setRuleRep(''); } }} className={UI.btnPrimary}>添加规则</button>
+          <input value={rule.pat} onChange={(e) => setRule({ ...rule, pat: e.target.value })} placeholder="匹配正则 (如 ^HK\s*\|\s*)" className={UI.input} />
+          <input value={rule.rep} onChange={(e) => setRule({ ...rule, rep: e.target.value })} placeholder="替换为 (留空即删除)" className={UI.input} />
+          <button onClick={() => { if (rule.pat.trim()) { addCleanerRule({ pattern: rule.pat.trim(), replacement: rule.rep, isRegex: true, enabled: true }); setRule({ pat: '', rep: '' }); } }} className={UI.btnPrimary}>添加规则</button>
         </div>
         <div className="mt-3 space-y-1.5">
           {cleanerRules.map((r) => (
@@ -234,10 +222,10 @@ export const SourcesPage: React.FC = () => {
       <div className="glass-panel rounded-3xl p-4 sm:p-6">
         <h3 className="flex items-center gap-2 text-sm font-bold"><Terminal className="h-4 w-4 text-purple-400" /> 本地聚合脚本与自定义代理服务</h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-[150px_110px_1fr_auto]">
-          <input value={svcName} onChange={(e) => setSvcName(e.target.value)} placeholder="服务名称" className={UI.input} />
-          <input value={svcCmd} onChange={(e) => setSvcCmd(e.target.value)} placeholder="python / node" className={UI.input} />
-          <input value={svcArgs} onChange={(e) => setSvcArgs(e.target.value)} placeholder="参数 (如 -m http.server 35455)" className={UI.input} />
-          <button onClick={() => { if (svcName.trim()) { addScriptService({ name: svcName.trim(), command: svcCmd.trim() || 'python', args: svcArgs, port: 35455, lanEnabled: false, playlistEndpoint: '/live.m3u' }); setSvcName(''); setSvcArgs(''); } }} className={UI.btnPrimary}>添加服务</button>
+          <input value={svc.name} onChange={(e) => setSvc({ ...svc, name: e.target.value })} placeholder="服务名称" className={UI.input} />
+          <input value={svc.cmd} onChange={(e) => setSvc({ ...svc, cmd: e.target.value })} placeholder="python / node" className={UI.input} />
+          <input value={svc.args} onChange={(e) => setSvc({ ...svc, args: e.target.value })} placeholder="参数 (如 -m http.server 35455)" className={UI.input} />
+          <button onClick={() => { if (svc.name.trim()) { addScriptService({ name: svc.name.trim(), command: svc.cmd.trim() || 'python', args: svc.args, port: 35455, lanEnabled: false, playlistEndpoint: '/live.m3u' }); setSvc({ ...svc, name: '', args: '' }); } }} className={UI.btnPrimary}>添加服务</button>
         </div>
         <div className="mt-3 space-y-2">
           {scriptServices.map((svc) => (

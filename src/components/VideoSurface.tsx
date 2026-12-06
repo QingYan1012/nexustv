@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import Hls from 'hls.js';
+import { LIMITS } from '../contracts';
 import { buildPlayableUrl } from '../utils/tauriBridge';
 
 interface VideoSurfaceProps {
@@ -42,7 +43,14 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     const useHls = (/\.m3u8(\?|$|#)/i.test(url) || !DIRECT_EXT_RE.test(url)) && Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl');
 
     if (useHls) {
-      const hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 20 });
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
+        maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC,
+        maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC,
+        maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
+      });
       hlsRef.current = hls;
       hls.loadSource(playableUrl);
       hls.attachMedia(video);

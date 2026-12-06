@@ -18,4 +18,4 @@ $env:LIB = "$msvc\lib\x64;C:\Program Files (x86)\Windows Kits\10\Lib\$sdk\ucrt\x
 $env:INCLUDE = "$msvc\include;C:\Program Files (x86)\Windows Kits\10\Include\$sdk\ucrt;C:\Program Files (x86)\Windows Kits\10\Include\$sdk\um;C:\Program Files (x86)\Windows Kits\10\Include\$sdk\shared"
 
 Set-Location "$PSScriptRoot\.."
-npx tauri android build --apk --target aarch64 --debug --ci
+npx tauri android build --apk --target aarch64 --ci

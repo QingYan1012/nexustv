@@ -1,3 +1,4 @@
+import { LIMITS } from '../contracts.ts';
 import type { ChannelRoute, MergedChannel, NameCleanerRule } from '../types/iptv.ts';
 
 interface CompiledRule {
@@ -16,7 +17,7 @@ function compileRules(rules: NameCleanerRule[]): CompiledRule[] {
   for (const r of rules) {
     if (!r.enabled || !r.pattern) continue;
     if (!r.isRegex) out.push({ lit: r.pattern, rep: r.replacement });
-    else if (r.pattern.length <= 256) {
+    else if (r.pattern.length <= LIMITS.MAX_CLEANER_REGEX_LEN) {
       try { out.push({ re: new RegExp(r.pattern, 'gi'), rep: r.replacement }); } catch { /* invalid regex */ }
     }
   }
@@ -91,7 +92,7 @@ export function mergeChannels(
   favoriteKeys: Set<string>,
   preferredRouteByKey: Record<string, string>,
   cleanerRules: NameCleanerRule[],
-  maxRoutes = 12,
+  maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL,
 ): MergedChannel[] {
   const compiled = compileRules(cleanerRules);
   const nameCache = new Map<string, [string, string]>();

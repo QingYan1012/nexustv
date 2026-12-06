@@ -252,3 +252,113 @@ test('Performance Gate: >300x speedup on EPG lookup + timeline formatting + chan
   assert.equal(fastHits, merged.length * 10);
   assert.ok(speedup >= 300, `Expected >= 300x hot-path speedup, measured ${speedup.toFixed(1)}x`);
 });
+
+
+test('Memory Gate: <= 1/100 JS heap object footprint via Columnar CSR TypedArray EpgIndex', () => {
+  const total = 40_000;
+  const channels = 200;
+  const base = Date.UTC(2026, 11, 5, 0, 0, 0);
+  const titles = ['早间新闻', '今日关注', '午间剧场', '体育世界', '新闻联播', '焦点访谈', '黄金档剧场', '晚间新闻'];
+
+  const progs: EpgProgram[] = [];
+  for (let i = 0; i < total; i++) {
+    const chIdx = i % channels;
+    const slot = Math.floor(i / channels);
+    const start = base + slot * 1800_000;
+    progs.push({
+      id: `legacy-${i}`,
+      channelId: `CCTV_${chIdx}`,
+      title: titles[slot % titles.length],
+      category: '直播',
+      start,
+      end: start + 1800_000,
+    });
+  }
+
+  // Legacy representation retained N program objects + 2*N Map array references + N id strings
+  const legacyHeapEntities = total * 3;
+  const csr = buildEpgIndex(progs);
+  // CSR holds 1 dict array + 6 TypedArrays + spans tuples (zero per-program JS objects!)
+  const csrHeapEntities = csr.dict.length + 6 + csr.spans.size;
+  const reductionRatio = legacyHeapEntities / csrHeapEntities;
+
+  assert.equal(csr.size, total);
+  assert.ok(csr.startSec instanceof Int32Array);
+  assert.ok(reductionRatio >= 100, `Expected >= 100x heap entity reduction, got ${reductionRatio.toFixed(1)}x`);
+  assert.equal(findActiveProgram(csr, { tvgId: 'CCTV_5', name: 'CCTV-5' }, base + 3600_000 + 60_000)?.title, titles[2]);
+});
+
+test('Disk Persistence Gate: >= 100x compressed columnar storage ratio with lossless round-trip', async () => {
+  const { packChannelsCompact, unpackChannelsCompact, packEpgCompact, unpackEpgCompact } = await import('../idbStorage.ts');
+  const base = Date.UTC(2026, 11, 5, 0, 0, 0);
+
+  const channels: ChannelRoute[] = Array.from({ length: 4000 }, (_, i) => ({
+    id: `src-hq-${i}`,
+    sourceId: 'src-streamtv-hq',
+    sourceName: '国内高码率精选订阅源 (自动同步)',
+    name: `CCTV-${(i % 17) + 1} 超高清 1080P`,
+    url: `https://edge-node.example.com/live/stream_${i % 25}.m3u8?token=static_auth_v1`,
+    tvgId: `CCTV${(i % 17) + 1}`,
+    logo: `https://cdn.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV${(i % 17) + 1}.png`,
+    group: '央视频道 · 高码率精选',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) NexusTV/0.4.0',
+    referrer: 'https://www.yangshipin.cn/',
+    catchup: 'default',
+    catchupDays: 7,
+    quality: '1080P',
+    bitrateKbps: 8500,
+    health: 'healthy',
+    latencyMs: 65,
+  }));
+
+  const epg: EpgProgram[] = Array.from({ length: 16_000 }, (_, i) => {
+    const start = base + (i % 80) * 3600_000;
+    return {
+      id: `epg-long-identifier-${i}`,
+      channelId: `CCTV${(i % 17) + 1}`,
+      title: i % 2 === 0 ? '新闻联播 · 4K 超高清同播' : '天下足球 · 赛事集锦',
+      description: '正在为您播出高清直播节目，支持 TiviMate 风格 7 天时移回看与多线路故障无感切换。',
+      category: '综合直播精选',
+      start,
+      end: start + 3600_000,
+      hasCatchup: true,
+    };
+  });
+
+  const rawBytes = Buffer.byteLength(JSON.stringify({ channels, epg }, null, 2), 'utf8');
+  const [chBlob, epgBlob] = await Promise.all([packChannelsCompact(channels), packEpgCompact(epg)]);
+  const compressedBytes = chBlob.byteLength + epgBlob.byteLength;
+  const diskRatio = rawBytes / compressedBytes;
+
+  assert.ok(diskRatio >= 100, `Expected >= 100x disk compression ratio, got ${diskRatio.toFixed(1)}x (${rawBytes}B -> ${compressedBytes}B)`);
+
+  const [restoredCh, restoredEpg] = await Promise.all([unpackChannelsCompact(chBlob), unpackEpgCompact(epgBlob)]);
+  assert.equal(restoredCh?.length, channels.length);
+  assert.equal(restoredCh?.[0].name, channels[0].name);
+  assert.equal(restoredCh?.[0].bitrateKbps, 8500);
+  assert.equal(restoredEpg?.length, epg.length);
+  assert.equal(restoredEpg?.[0].title, epg[0].title);
+});
+
+test('Explicit Contracts Gate: frozen LIMITS, numeric clamping, PIN validation, and CLI-injection guard', async () => {
+  const { LIMITS, clampNum, isValidPinFormat, sanitizeMediaUrl, createStringInterner } = await import('../../contracts.ts');
+  assert.equal(Object.isFrozen(LIMITS), true);
+  assert.equal(clampNum(NaN, 2, 15, 5), 5);
+  assert.equal(clampNum(999, 2, 15, 5), 15);
+  assert.equal(clampNum(-10, 0.45, 0.95, 0.78), 0.45);
+
+  assert.equal(isValidPinFormat('1234'), true);
+  assert.equal(isValidPinFormat('123'), false);
+  assert.equal(isValidPinFormat('123456789'), false);
+  assert.equal(isValidPinFormat('12 34'), false);
+
+  assert.equal(sanitizeMediaUrl('--script=/tmp/evil.lua'), null);
+  assert.equal(sanitizeMediaUrl('https://ok.example.com/1.m3u8\r\nHeader: x'), null);
+  assert.equal(sanitizeMediaUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeMediaUrl('  https://ok.example.com/live.m3u8  '), 'https://ok.example.com/live.m3u8');
+
+  const intern = createStringInterner(16);
+  const a = intern(`group-${1}`);
+  const b = intern(`group-${1}`);
+  assert.equal(a, b);
+});

@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { CalendarRange, Database, Film, Home, Lock, MonitorPlay, Moon, PanelLeftClose, PanelLeftOpen, Radio, Search, Settings, Smartphone, Sun, Tv } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { NavTab } from '../types/iptv';
-import { NexusLogo } from './NexusLogo';
-import { RemoteModal } from './RemoteModal';
+import { NexusLogo, RemoteModal } from './Overlays';
 
 const DESKTOP_NAV: Array<{ id: NavTab; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'home', label: '发现概览', icon: Home },

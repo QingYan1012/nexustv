@@ -10,7 +10,7 @@ const WINDOW_HOURS = 6;
 const TOTAL_WIDTH = WINDOW_HOURS * 60 * PX_PER_MIN;
 
 export const GuidePage: React.FC = () => {
-  const { epgPrograms, playerSettings, activePlayUrl, getMergedChannels, getProgramsForChannel, playChannel, oneClickRefreshEpg } =
+  const { epgIndex, playerSettings, activePlayUrl, getMergedChannels, getProgramsForChannel, playChannel, oneClickRefreshEpg } =
     useAppStore();
 
   const [now, setNow] = useState(() => Date.now());
@@ -58,7 +58,7 @@ export const GuidePage: React.FC = () => {
                 </button>
               </div>
               {syncMsg && <p className="mt-1 text-xs text-emerald-400">{syncMsg}</p>}
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">共加载 {epgPrograms.length} 条节目单 · 点击历史档期支持 TiviMate 时移回看</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">共加载 {epgIndex.size} 条节目单 · 点击历史档期支持 TiviMate 时移回看</p>
             </div>
             <div>
               <button onClick={() => playChannel(selectedChannel)} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500">
