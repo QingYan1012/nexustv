@@ -28,7 +28,7 @@ const DEFAULT_SERVICES: ScriptServiceItem[] = [
 const PERSIST_KEYS = [
   'theme', 'tvMode', 'sidebarCompact', 'liveViewMode', 'sources', 'favorites', 'hiddenGroups',
   'preferredRouteByKey', 'cleanerRules', 'history', 'playerSettings', 'globalHeaders',
-  'scriptServices', 'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText',
+  'scriptServices', 'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText', 'epgUpdatedAt',
 ] as const;
 
 async function sha256Hex(text: string): Promise<string> {
@@ -61,6 +61,7 @@ export interface AppStateData {
   isPlaying: boolean; probing: boolean; probeProgress: { done: number; total: number };
   networkRegion: NetworkRegion; detectedRegion: 'cn' | 'overseas'; verifyOnImport: boolean;
   pruneOfflineOnImport: boolean; importVerifyStatus: string | null; indexPagesText: string;
+  epgUpdatedAt?: number; syncingAll: boolean;
   discoverProgress: { running: boolean; stage: string; done: number; total: number; foundPlaylists: number; aliveRoutes: number } | null;
 }
 
@@ -72,7 +73,7 @@ export interface AppStore extends AppStateData {
   setLiveViewMode: (mode: LiveViewMode) => void; setCommandPaletteOpen: (open: boolean) => void; setNetworkRegion: (r: NetworkRegion) => void;
   setVerifyOnImport: (v: boolean) => void; setPruneOfflineOnImport: (v: boolean) => void; setIndexPagesText: (t: string) => void;
   setSourceRefreshHours: (id: string, h: number) => void; detectNetworkRegion: () => Promise<void>;
-  runDueSilentRefreshes: () => Promise<void>; autoDiscoverOpenSources: () => Promise<void>;
+  runDueSilentRefreshes: () => Promise<void>; syncAllSourcesAndEpg: () => Promise<{ channels: number; epg: number }>; autoDiscoverOpenSources: () => Promise<void>;
   playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram, fullscreen?: boolean) => void;
   switchRoute: (channelKey: string, route: ChannelRoute) => void; cycleRoute: (step?: 1 | -1) => ChannelRoute | null;
   autoFailoverRoute: () => boolean; stopPlayback: () => void;
@@ -139,14 +140,18 @@ export const useAppStore = create<AppStore>((set, get) => {
     return pruned.length ? pruned : updated;
   };
 
-  const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string) => {
+  const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string, urlHint?: string) => {
     const parsed = parseM3U(content, id, title);
     if (!parsed.channels.length) throw new Error('未解析到有效频道，请检查 M3U/TXT 格式');
-    const finalCh = await verifyRoutes(parsed.channels, `「${title}」`);
+    const preVerified = Boolean(urlHint && /QingYan1012\/streamtv-sources/i.test(urlHint));
+    const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
+    const finalCh = preVerified
+      ? (get().pruneOfflineOnImport ? parsed.channels.filter((c) => isRouteCompatibleWithRegion(c.url, region)) : parsed.channels)
+      : await verifyRoutes(parsed.channels, `「${title}」`);
     const finalEpg = epgHint?.trim() || parsed.epgUrl;
     set((s) => ({
-      sources: s.sources.map((x) => (x.id === id ? { ...x, epgUrl: x.epgUrl || finalEpg, channelCount: finalCh.length, lastUpdated: Date.now(), status: 'ready', errorMessage: undefined } : x)),
-      channels: [...s.channels.filter((c) => c.sourceId !== id), ...finalCh],
+      sources: s.sources.map((x) => (x.id === id ? { ...x, epgUrl: x.epgUrl || finalEpg, channelCount: (finalCh.length || parsed.channels.length), lastUpdated: Date.now(), status: 'ready', errorMessage: undefined } : x)),
+      channels: [...s.channels.filter((c) => c.sourceId !== id), ...(finalCh.length ? finalCh : parsed.channels)],
     }));
     persistNow();
     return finalEpg;
@@ -186,7 +191,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     isFullscreenPlayer: false, isPlaying: false, probing: false, probeProgress: { done: 0, total: 0 },
     networkRegion: init.networkRegion ?? 'auto', detectedRegion: 'cn',
     verifyOnImport: init.verifyOnImport ?? true, pruneOfflineOnImport: init.pruneOfflineOnImport ?? true,
-    importVerifyStatus: null, indexPagesText: init.indexPagesText ?? DEFAULT_INDEX_PAGES_TEXT, discoverProgress: null,
+    importVerifyStatus: null, indexPagesText: init.indexPagesText ?? DEFAULT_INDEX_PAGES_TEXT,
+    epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, discoverProgress: null,
 
     getEnabledChannels, getMergedChannels, getGroups,
     getEpgIndex: () => get().epgIndex,
@@ -222,11 +228,29 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     runDueSilentRefreshes: async () => {
       const now = Date.now();
+      let refreshedAny = false;
       for (const src of get().sources) {
-        if (src.enabled && src.url && src.autoRefreshHours > 0 && src.status !== 'syncing' && now - (src.lastUpdated ?? 0) >= src.autoRefreshHours * 3600_000) {
-          try { await get().refreshSource(src.id); } catch { /* next tick */ }
+        const isBootDemo = src.id.startsWith('src-demo-') && src.channelCount <= 20;
+        const isDue = src.autoRefreshHours > 0 && now - (src.lastUpdated ?? 0) >= src.autoRefreshHours * 3600_000;
+        if (src.enabled && src.url && src.status !== 'syncing' && (isBootDemo || isDue)) {
+          try { await get().refreshSource(src.id); refreshedAny = true; } catch { /* next tick */ }
         }
       }
+      if (get().epgIndex.size <= 100 || now - (get().epgUpdatedAt ?? 0) >= 6 * 3600_000) {
+        try { await get().oneClickRefreshEpg(); } catch { /* next tick */ }
+      }
+      if (refreshedAny) void get().runHealthProbe(60);
+    },
+
+    syncAllSourcesAndEpg: async () => {
+      if (get().syncingAll) return { channels: getMergedChannels().length, epg: get().epgIndex.size };
+      set({ syncingAll: true });
+      try {
+        await Promise.allSettled(get().sources.filter((s) => s.enabled && s.url).map((s) => get().refreshSource(s.id)));
+        await get().oneClickRefreshEpg().catch(() => 0);
+        void get().runHealthProbe(80);
+        return { channels: getMergedChannels().length, epg: get().epgIndex.size };
+      } finally { set({ syncingAll: false }); }
     },
 
     autoDiscoverOpenSources: async () => {
@@ -337,7 +361,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           : [{ id, name: title, type: rawContent ? 'm3u_file' : 'm3u_url', url: trimmedUrl, epgUrl: epgUrl?.trim(), enabled: true, autoRefreshHours: 6, channelCount: 0, status: 'syncing' }, ...s.sources],
       }));
       try {
-        const finalEpg = await syncM3uContent(id, title, rawContent ?? (trimmedUrl ? await fetchMirrored(trimmedUrl) : ''), epgUrl);
+        const finalEpg = await syncM3uContent(id, title, rawContent ?? (trimmedUrl ? await fetchMirrored(trimmedUrl) : ''), epgUrl, trimmedUrl);
         if (finalEpg) void get().refreshEpgFromUrl(finalEpg).catch(() => 0);
       } catch (err) {
         set((s) => ({ importVerifyStatus: null, sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'error', errorMessage: err instanceof Error ? err.message : '同步失败' } : x)) }));
@@ -374,7 +398,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       const t = get().sources.find((s) => s.id === id);
       if (!t?.url) return;
       set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'syncing', errorMessage: undefined } : x)) }));
-      try { await syncM3uContent(id, t.name, await fetchMirrored(t.url), t.epgUrl); }
+      try { await syncM3uContent(id, t.name, await fetchMirrored(t.url), t.epgUrl, t.url); }
       catch (err) { set((s) => ({ importVerifyStatus: null, sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'error', errorMessage: err instanceof Error ? err.message : '刷新失败' } : x)) })); }
     },
 
@@ -395,8 +419,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (!batches.length && lastErr) throw lastErr;
       const merged = mergeEpgPrograms(batches);
       if (merged.length > 0) {
-        set({ epgIndex: buildEpgIndex(merged) });
+        set({ epgIndex: buildEpgIndex(merged), epgUpdatedAt: Date.now() });
         void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob));
+        persistNow();
       }
       return merged.length;
     },
@@ -419,8 +444,9 @@ export const useAppStore = create<AppStore>((set, get) => {
         throw new Error('所有 EPG 节点暂不可用');
       }
       const merged = mergeEpgPrograms(batches);
-      set({ epgIndex: buildEpgIndex(merged) });
+      set({ epgIndex: buildEpgIndex(merged), epgUpdatedAt: Date.now() });
       void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob));
+      persistNow();
       return merged.length;
     },
 

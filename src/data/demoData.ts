@@ -1,3 +1,4 @@
+import { STREAMTV_DEFAULT_EPG } from './presets';
 import type { ChannelRoute, EpgProgram, NameCleanerRule, PlaylistSource } from '../types/iptv';
 
 const now = Date.now();
@@ -10,8 +11,8 @@ const HLS = [
 ] as const;
 
 export const DEMO_SOURCES: PlaylistSource[] = [
-  { id: 'src-demo-main', name: '精选高清演示源 (内置)', type: 'm3u_url', url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u', epgUrl: 'https://epg.51zmt.top:8000/e.xml', enabled: true, autoRefreshHours: 6, lastUpdated: now - 900_000, channelCount: 12, status: 'ready' },
-  { id: 'src-demo-backup', name: '4K 超清备用线路库', type: 'm3u_url', url: 'https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u', enabled: true, autoRefreshHours: 6, lastUpdated: now - 2400_000, channelCount: 4, status: 'ready' },
+  { id: 'src-demo-main', name: '国内高码率精选 (streamtv-sources)', type: 'm3u_url', url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_hq.m3u', epgUrl: STREAMTV_DEFAULT_EPG, enabled: true, autoRefreshHours: 6, lastUpdated: 0, channelCount: 12, status: 'ready' },
+  { id: 'src-demo-backup', name: '正常频道总表 (streamtv-sources)', type: 'm3u_url', url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u', epgUrl: STREAMTV_DEFAULT_EPG, enabled: true, autoRefreshHours: 6, lastUpdated: 0, channelCount: 4, status: 'ready' },
 ];
 
 type Row = [string, 0 | 1, string, 0 | 1 | 2 | 3, string, string, number, string, number, ChannelRoute['catchup']?, ChannelRoute['health']?, string?];

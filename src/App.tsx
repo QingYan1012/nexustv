@@ -35,8 +35,8 @@ export function App() {
   useEffect(() => {
     const timers: number[] = [];
     void Promise.all([hydrateLargeData(), detectNetworkRegion()]).then(() => {
-      timers.push(window.setTimeout(() => void runHealthProbe(60), 600));
-      timers.push(window.setTimeout(() => void runDueSilentRefreshes(), 8000));
+      timers.push(window.setTimeout(() => void runDueSilentRefreshes(), 300));
+      timers.push(window.setTimeout(() => void runHealthProbe(60), 2500));
     });
     const silentTimer = window.setInterval(() => void runDueSilentRefreshes(), 5 * 60_000);
     return () => {
