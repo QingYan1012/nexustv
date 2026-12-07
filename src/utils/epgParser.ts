@@ -102,6 +102,21 @@ export function parseXmltv(xmlText: string): EpgProgram[] {
   return out;
 }
 
+export function mergeEpgPrograms(lists: EpgProgram[][]): EpgProgram[] {
+  if (lists.length === 0) return [];
+  if (lists.length === 1) return lists[0];
+  const map = new Map<string, EpgProgram>();
+  for (const list of lists) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const key = `${channelMergeKey(p.channelId) || p.channelId.toLowerCase()}:${Math.floor(p.start / 60_000)}`;
+      const prev = map.get(key);
+      if (!prev || (!prev.description && p.description)) map.set(key, p);
+    }
+  }
+  return Array.from(map.values());
+}
+
 export function buildEpgIndex(programs: EpgProgram[]): EpgIndex {
   const dict: string[] = [''];
   const dictMap = new Map<string, number>([['', 0]]);

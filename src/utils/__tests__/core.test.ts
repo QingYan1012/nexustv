@@ -371,3 +371,22 @@ test('20-Route Cap & TV/Mobile Contract Gate: 20 routes per channel and Android 
   assert.equal(isTvUserAgent('Mozilla/5.0 (Linux; Android 11; MiBOX4) AppleWebKit/537.36'), true);
   assert.equal(isTvUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) Mobile Safari/537.36'), false);
 });
+
+test('EPG Repo Discovery & Multi-Source Program Deduplication Gate', async () => {
+  const { mergeEpgPrograms } = await import('../epgParser.ts');
+  const { mergeRepoStatusIntoPresets, STREAMTV_REPO_EPG } = await import('../../data/presets.ts');
+  const { epgPresets } = mergeRepoStatusIntoPresets(
+    { epg: { subscription_url: STREAMTV_REPO_EPG, programmes: 68500, sources: [{ url: 'https://disc1.example.org/epg.xml.gz', programmes: 12000 }] } },
+    '# header\nhttps://disc2.example.org/all.xml.gz\n',
+  );
+  assert.equal(epgPresets[0].programmes, 68500);
+  assert.ok(epgPresets.some((p) => p.url === 'https://disc1.example.org/epg.xml.gz' && p.programmes === 12000));
+  assert.ok(epgPresets.some((p) => p.url === 'https://disc2.example.org/all.xml.gz'));
+
+  const merged = mergeEpgPrograms([
+    [{ id: '1', channelId: 'CCTV-1', title: '新闻联播', start: 1700000000000, end: 1700001800000 }],
+    [{ id: '2', channelId: 'cctv1', title: '新闻联播', description: '高清直播描述', start: 1700000005000, end: 1700001800000 }],
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].description, '高清直播描述');
+});

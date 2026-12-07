@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Database, Globe, Play, Plus, RefreshCw, Scissors, Terminal, Trash2, Upload } from 'lucide-react';
 import { PublicIndexModal } from '../components/Overlays';
-import { EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_SOURCE_PRESETS, STREAMTV_STATUS_URL, type StreamTvPreset } from '../data/presets';
+import { EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_EPG_UPSTREAM_URL, STREAMTV_SOURCE_PRESETS, STREAMTV_STATUS_URL, type EpgPreset, type StreamTvPreset } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
 import { UI } from '../types/iptv';
 import { fetchTextWithMirrors } from '../utils/m3uParser';
@@ -11,7 +11,7 @@ export const SourcesPage: React.FC = () => {
     sources, cleanerRules, scriptServices, networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport,
     importVerifyStatus, indexPagesText, discoverProgress, setNetworkRegion, setVerifyOnImport, setPruneOfflineOnImport,
     setIndexPagesText, autoDiscoverOpenSources, addM3uSource, addXtreamSource, refreshSource, toggleSourceEnabled,
-    removeSource, setSourceRefreshHours, refreshEpgFromUrl, addCleanerRule, toggleCleanerRule, removeCleanerRule,
+    removeSource, setSourceRefreshHours, refreshEpgFromUrl, oneClickRefreshEpg, addCleanerRule, toggleCleanerRule, removeCleanerRule,
     addScriptService, toggleScriptService, removeScriptService,
   } = useAppStore();
 
@@ -21,6 +21,7 @@ export const SourcesPage: React.FC = () => {
   const [rawText, setRawText] = useState('');
   const [xt, setXt] = useState({ host: '', user: '', pass: '' });
   const [epgInput, setEpgInput] = useState(EPG_PRESETS[0].url);
+  const [epgPresets, setEpgPresets] = useState<EpgPreset[]>(EPG_PRESETS);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [indexModalOpen, setIndexModalOpen] = useState(false);
@@ -31,22 +32,28 @@ export const SourcesPage: React.FC = () => {
   const [svc, setSvc] = useState({ name: '', cmd: 'python', args: '' });
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const applyRepoText = (txt: string) => {
-    const { presets, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt));
+  const applyRepoText = (txt: string, epgTxt?: string) => {
+    const { presets, epgPresets: nextEpg, updatedAt } = mergeRepoStatusIntoPresets(JSON.parse(txt), epgTxt);
     setRepoPresets(presets);
+    setEpgPresets(nextEpg);
     setRepoUpdatedAt(updatedAt);
-    return presets.length;
+    return { catCount: presets.length, epgCount: nextEpg.length };
   };
 
   useEffect(() => {
     let active = true;
-    fetchTextWithMirrors(STREAMTV_STATUS_URL).then((t) => { if (active) applyRepoText(t); }).catch(() => {});
+    Promise.all([fetchTextWithMirrors(STREAMTV_STATUS_URL), fetchTextWithMirrors(STREAMTV_EPG_UPSTREAM_URL).catch(() => '')])
+      .then(([st, epgTxt]) => { if (active) applyRepoText(st, epgTxt); }).catch(() => {});
     return () => { active = false; };
   }, []);
 
   const syncRepoCatalog = async () => {
     setSyncingRepo(true);
-    try { setFeedback(`已同步仓库最新目录（共 ${applyRepoText(await fetchTextWithMirrors(`${STREAMTV_STATUS_URL}?t=${Date.now()}`))} 个分类源）`); }
+    try {
+      const [st, epgTxt] = await Promise.all([fetchTextWithMirrors(`${STREAMTV_STATUS_URL}?t=${Date.now()}`), fetchTextWithMirrors(`${STREAMTV_EPG_UPSTREAM_URL}?t=${Date.now()}`).catch(() => '')]);
+      const { catCount, epgCount } = applyRepoText(st, epgTxt);
+      setFeedback(`已同步仓库最新目录（${catCount} 个直播分类 · ${epgCount} 个全网 EPG 节点）`);
+    }
     catch (e) { setFeedback(e instanceof Error ? e.message : '拉取仓库目录失败'); }
     finally { setSyncingRepo(false); }
   };
@@ -124,10 +131,21 @@ export const SourcesPage: React.FC = () => {
         )}
         {tab === 'epg' && (
           <div className="mt-4 space-y-3">
-            <div className="flex flex-wrap gap-1.5">{EPG_PRESETS.map((p) => <button key={p.url} onClick={() => setEpgInput(p.url)} className={UI.pill(epgInput === p.url)}>{p.label}</button>)}</div>
-            <div className="flex gap-2">
-              <input value={epgInput} onChange={(e) => setEpgInput(e.target.value)} placeholder="XMLTV (.xml / .xml.gz) 地址" className={UI.input} />
-              <button disabled={busy} onClick={() => void runTask(async () => `成功解析 ${await refreshEpgFromUrl(epgInput)} 条 EPG 节目单`)} className={`${UI.btnPrimary} shrink-0`}>同步节目单</button>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text-secondary)]">全网精选与源仓库自动发掘 EPG 节点（支持 .xml / .xml.gz 及逗号多源容灾）：</span>
+              <button onClick={() => void syncRepoCatalog()} disabled={syncingRepo || busy} className="inline-flex items-center gap-1 rounded-lg bg-blue-600/15 px-2.5 py-1 text-[11px] font-semibold text-blue-400 hover:bg-blue-600/25 disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${syncingRepo ? 'animate-spin' : ''}`} /> 获取仓库全网 EPG 源</button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {epgPresets.map((p) => (
+                <button key={p.url} onClick={() => setEpgInput(p.url)} className={UI.pill(epgInput === p.url)}>
+                  {p.tag ? `[${p.tag}] ` : ''}{p.label}{p.programmes ? ` (${p.programmes})` : ''}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input value={epgInput} onChange={(e) => setEpgInput(e.target.value)} placeholder="XMLTV (.xml / .xml.gz) 地址，支持逗号分隔多源" className={`${UI.input} min-w-[220px] flex-1`} />
+              <button disabled={busy} onClick={() => void runTask(async () => `成功解析 ${await refreshEpgFromUrl(epgInput)} 条 EPG 节目单`)} className={`${UI.btnPrimary} shrink-0`}>同步所选源</button>
+              <button disabled={busy} onClick={() => void runTask(async () => `多源并发合并完成：共加载 ${await oneClickRefreshEpg()} 条节目预告`)} className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" /> 多源并发合并节目单</button>
             </div>
           </div>
         )}

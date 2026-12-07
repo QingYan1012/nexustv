@@ -5,8 +5,7 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { gunzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 
-const PRIVATE_HOST_RE =
-  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|\[?fe80:|\[?fc00:|\[?fd[0-9a-f]{2}:)$/i;
+const PRIVATE_HOST_RE = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|\[?fe80:|\[?fc00:|\[?fd[0-9a-f]{2}:)$/i;
 
 function isPublicUrl(raw: string): boolean {
   try {
@@ -27,16 +26,12 @@ async function probe2Hop(target: string, ua: string) {
       const child = ok ? buf.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) : undefined;
       if (child) {
         const hop2 = new URL(child, r.url || target).toString();
-        const r2 = isPublicUrl(hop2)
-          ? await fetch(hop2, { headers: { 'User-Agent': ua, Range: 'bytes=0-2047' }, signal: AbortSignal.timeout(2200) })
-          : null;
+        const r2 = isPublicUrl(hop2) ? await fetch(hop2, { headers: { 'User-Agent': ua, Range: 'bytes=0-2047' }, signal: AbortSignal.timeout(2200) }) : null;
         ok = Boolean(r2 && (r2.ok || r2.status === 206));
       }
     }
     return { ok, status: r.status, latencyMs: Date.now() - t0 };
-  } catch {
-    return { ok: false, status: 0, latencyMs: Date.now() - t0 };
-  }
+  } catch { return { ok: false, status: 0, latencyMs: Date.now() - t0 }; }
 }
 
 function nexusDevProxyPlugin(): Plugin {
@@ -86,24 +81,17 @@ function nexusDevProxyPlugin(): Plugin {
           const headers: Record<string, string> = { 'User-Agent': ua };
           if (ref) headers['Referer'] = ref;
           if (req.headers.range) headers['Range'] = String(req.headers.range);
-
           const up = await fetch(target, { headers, redirect: 'follow' });
           if (up.url && !isPublicUrl(up.url)) { res.statusCode = 403; res.end('Blocked redirect'); return; }
           res.setHeader('Access-Control-Allow-Origin', '*');
           const ct = up.headers.get('content-type') || '';
           res.statusCode = up.status;
           const p = new URL(up.url || target).pathname.toLowerCase();
-
-          const looksLikeHlsManifest =
-            p.endsWith('.m3u8') || (!p.endsWith('.m3u') && !p.endsWith('.txt') && ct.toLowerCase().includes('vnd.apple.mpegurl'));
-
-          if (looksLikeHlsManifest && up.ok) {
+          const isHls = p.endsWith('.m3u8') || (!p.endsWith('.m3u') && !p.endsWith('.txt') && ct.toLowerCase().includes('vnd.apple.mpegurl'));
+          if (isHls && up.ok) {
             if (ct) res.setHeader('Content-Type', ct);
             const rawText = await up.text();
-            if (!rawText.includes('#EXT-X-TARGETDURATION') && !rawText.includes('#EXT-X-STREAM-INF')) {
-              res.end(rawText);
-              return;
-            }
+            if (!rawText.includes('#EXT-X-TARGETDURATION') && !rawText.includes('#EXT-X-STREAM-INF')) { res.end(rawText); return; }
             const base = up.url || target;
             const wrap = (u: string) => {
               const abs = new URL(u, base).toString();
@@ -112,12 +100,11 @@ function nexusDevProxyPlugin(): Plugin {
               if (ref) sp.set('ref', ref);
               return `/api/proxy?${sp.toString()}`;
             };
-            const body = rawText.split(/\r?\n/).map((line) => {
+            res.end(rawText.split(/\r?\n/).map((line) => {
               const t = line.trim();
               if (!t || t.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_m, u) => { try { return `URI="${wrap(u)}"`; } catch { return `URI="${u}"`; } });
               try { return wrap(t); } catch { return line; }
-            }).join('\n');
-            res.end(body);
+            }).join('\n'));
             return;
           }
           if (p.endsWith('.gz')) {
@@ -134,8 +121,4 @@ function nexusDevProxyPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), nexusDevProxyPlugin()],
-  server: { port: 5173, strictPort: true },
-  build: { chunkSizeWarningLimit: 650 },
-});
+export default defineConfig({ plugins: [react(), tailwindcss(), nexusDevProxyPlugin()], server: { port: 5173, strictPort: true }, build: { chunkSizeWarningLimit: 650 } });

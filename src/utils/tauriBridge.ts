@@ -46,6 +46,13 @@ export async function fetchNativeOrWeb(url: string, ua?: string): Promise<string
   if (isTauriRuntime()) return invoke<string>('fetch_url_native', { url });
   const res = await fetch(isDevServerProxyAvailable() ? buildPlayableUrl(url, ua) : url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!isDevServerProxyAvailable() && /\.gz(\?|$)/i.test(url) && typeof DecompressionStream !== 'undefined') {
+    const raw = new Uint8Array(await res.arrayBuffer());
+    if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
+      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    return new TextDecoder().decode(raw);
+  }
   return res.text();
 }
 

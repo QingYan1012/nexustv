@@ -5,8 +5,7 @@ const STORE = 'kv';
 let dbP: Promise<IDBDatabase> | null = null;
 
 async function gzipBytes(text: string): Promise<Uint8Array> {
-  const s = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
-  return new Uint8Array(await new Response(s).arrayBuffer());
+  return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 }
 
 async function gunzipText(bytes: Uint8Array): Promise<string> {
@@ -37,8 +36,7 @@ export async function packChannelsCompact(channels: ChannelRoute[]): Promise<Uin
   const rows = channels.map((c) => [
     c.id, ref(c.sourceId), ref(c.sourceName), ref(c.name), ref(c.url), ref(c.tvgId), ref(c.logo),
     ref(c.group), c.channelNumber ?? 0, ref(c.userAgent), ref(c.referrer), ref(c.catchup),
-    c.catchupDays ?? 0, ref(c.catchupSource), ref(c.quality), c.bitrateKbps ?? 0,
-    c.isVod ? 1 : 0, ref(c.health), c.latencyMs ?? 0,
+    c.catchupDays ?? 0, ref(c.catchupSource), ref(c.quality), c.bitrateKbps ?? 0, c.isVod ? 1 : 0, ref(c.health), c.latencyMs ?? 0,
   ]);
   return gzipBytes(JSON.stringify([1, dict, rows]));
 }
@@ -59,10 +57,7 @@ export async function unpackChannelsCompact(blob: Uint8Array | ChannelRoute[] | 
 export async function packEpgCompact(programs: EpgProgram[]): Promise<Uint8Array> {
   const { dict, ref } = makeDict();
   const baseMin = programs.length ? Math.floor(programs[0].start / 60_000) : 0;
-  const rows = programs.map((p) => [
-    ref(p.channelId), ref(p.title), ref(p.category),
-    Math.floor(p.start / 60_000) - baseMin, Math.max(1, Math.round((p.end - p.start) / 60_000)),
-  ]);
+  const rows = programs.map((p) => [ref(p.channelId), ref(p.title), ref(p.category), Math.floor(p.start / 60_000) - baseMin, Math.max(1, Math.round((p.end - p.start) / 60_000))]);
   return gzipBytes(JSON.stringify([1, baseMin, dict, rows]));
 }
 
@@ -89,35 +84,17 @@ function getDb(): Promise<IDBDatabase> {
   return dbP;
 }
 
-export async function idbGet<T>(key: string): Promise<T | undefined> {
+async function idbTx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
   try {
     const db = await getDb();
-    return await new Promise((res, rej) => {
-      const r = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-      r.onsuccess = () => res(r.result as T | undefined);
-      r.onerror = () => rej(r.error);
+    return await new Promise<T>((res, rej) => {
+      const req = fn(db.transaction(STORE, mode).objectStore(STORE));
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
     });
   } catch { return undefined; }
 }
 
-export async function idbSet(key: string, value: unknown): Promise<void> {
-  try {
-    const db = await getDb();
-    await new Promise<void>((res, rej) => {
-      const r = db.transaction(STORE, 'readwrite').objectStore(STORE).put(value, key);
-      r.onsuccess = () => res();
-      r.onerror = () => rej(r.error);
-    });
-  } catch { /* ignore */ }
-}
-
-export async function idbClear(): Promise<void> {
-  try {
-    const db = await getDb();
-    await new Promise<void>((res, rej) => {
-      const r = db.transaction(STORE, 'readwrite').objectStore(STORE).clear();
-      r.onsuccess = () => res();
-      r.onerror = () => rej(r.error);
-    });
-  } catch { /* ignore */ }
-}
+export const idbGet = <T>(key: string): Promise<T | undefined> => idbTx<T>('readonly', (s) => s.get(key));
+export const idbSet = async (key: string, value: unknown): Promise<void> => { await idbTx('readwrite', (s) => s.put(value, key)); };
+export const idbClear = async (): Promise<void> => { await idbTx('readwrite', (s) => s.clear()); };

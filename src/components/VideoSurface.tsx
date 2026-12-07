@@ -4,15 +4,8 @@ import { LIMITS } from '../contracts';
 import { buildPlayableUrl } from '../utils/tauriBridge';
 
 interface VideoSurfaceProps {
-  url: string | null;
-  reloadKey?: number;
-  userAgent?: string;
-  referrer?: string;
-  muted?: boolean;
-  volume?: number;
-  playbackSpeed?: number;
-  playing?: boolean;
-  className?: string;
+  url: string | null; reloadKey?: number; userAgent?: string; referrer?: string;
+  muted?: boolean; volume?: number; playbackSpeed?: number; playing?: boolean; className?: string;
   onStatusChange?: (status: 'loading' | 'playing' | 'error', message?: string) => void;
   onStats?: (stats: { width?: number; height?: number; bitrateKbps?: number }) => void;
 }
@@ -20,43 +13,32 @@ interface VideoSurfaceProps {
 const DIRECT_EXT_RE = /\.(mp4|mkv|webm|mov|avi|mp3|aac|ts|flv)(\?|$|#)/i;
 
 export const VideoSurface: React.FC<VideoSurfaceProps> = ({
-  url, reloadKey = 0, userAgent, referrer, muted = false, volume = 0.8,
-  playbackSpeed = 1.0, playing = true, className = '', onStatusChange, onStats,
+  url, reloadKey = 0, userAgent, referrer, muted = false, volume = 0.8, playbackSpeed = 1.0, playing = true, className = '', onStatusChange, onStats,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
   const cbRef = useRef({ onStatusChange, onStats, playing });
 
-  useEffect(() => {
-    cbRef.current = { onStatusChange, onStats, playing };
-  }, [onStatusChange, onStats, playing]);
+  useEffect(() => { cbRef.current = { onStatusChange, onStats, playing }; }, [onStatusChange, onStats, playing]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !url) return;
-
     cbRef.current.onStatusChange?.('loading');
     hlsRef.current?.destroy();
     hlsRef.current = null;
 
     const playableUrl = buildPlayableUrl(url, userAgent, referrer);
     const useHls = (/\.m3u8(\?|$|#)/i.test(url) || !DIRECT_EXT_RE.test(url)) && Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl');
-
     if (useHls) {
       const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-        backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
-        maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC,
-        maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC,
-        maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
+        enableWorker: true, lowLatencyMode: false, backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
+        maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC, maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC, maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
       });
       hlsRef.current = hls;
       hls.loadSource(playableUrl);
       hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        if (cbRef.current.playing) video.play().catch(() => {});
-      });
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { if (cbRef.current.playing) video.play().catch(() => {}); });
       hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
         const lv = hls.levels[data.level];
         if (lv) cbRef.current.onStats?.({ width: lv.width, height: lv.height, bitrateKbps: Math.round((lv.bitrate || 0) / 1000) });

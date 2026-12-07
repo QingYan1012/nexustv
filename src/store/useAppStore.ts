@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS } from '../contracts';
 import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '../data/demoData';
-import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS } from '../data/presets';
+import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_STATUS_URL } from '../data/presets';
 import type {
   ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel,
   NameCleanerRule, NavTab, NetworkRegion, PlayerSettings, PlaylistSource,
   ScriptServiceItem, ThemeMode, WatchHistoryItem,
 } from '../types/iptv';
 import { mergeChannels, normalizeStreamUrl } from '../utils/channelMerge';
-import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
+import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
 import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackChannelsCompact, unpackEpgCompact } from '../utils/idbStorage';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
 import { parseM3U } from '../utils/m3uParser';
@@ -380,21 +380,48 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     refreshEpgFromUrl: async (url) => {
       const now = Date.now();
-      const parsed = parseXmltv(await fetchMirrored(url.trim())).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS);
-      if (parsed.length > 0) {
-        set({ epgIndex: buildEpgIndex(parsed) });
-        void packEpgCompact(parsed).then((blob) => idbSet('epg_gz', blob));
+      const candidates = Array.from(new Set(url.split(/[,\r\n]+/).map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s))));
+      let lastErr: unknown;
+      const batches: EpgProgram[][] = [];
+      for (const cand of candidates) {
+        try {
+          const parsed = parseXmltv(await fetchMirrored(cand)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS);
+          if (parsed.length > 0) {
+            batches.push(parsed);
+            if (parsed.length >= 2000 || batches.length >= 2) break;
+          }
+        } catch (e) { lastErr = e; }
       }
-      return parsed.length;
+      if (!batches.length && lastErr) throw lastErr;
+      const merged = mergeEpgPrograms(batches);
+      if (merged.length > 0) {
+        set({ epgIndex: buildEpgIndex(merged) });
+        void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob));
+      }
+      return merged.length;
     },
 
     oneClickRefreshEpg: async () => {
-      const urls = Array.from(new Set([...get().sources.filter((s) => s.enabled && s.epgUrl).map((s) => s.epgUrl!), ...EPG_PRESETS.map((p) => p.url)]));
-      let lastErr: unknown;
-      for (const u of urls) {
-        try { const n = await get().refreshEpgFromUrl(u); if (n > 0) return n; } catch (e) { lastErr = e; }
+      let dynamicUrls: string[] = [];
+      try {
+        const { epgPresets } = mergeRepoStatusIntoPresets(JSON.parse(await fetchMirrored(STREAMTV_STATUS_URL)));
+        dynamicUrls = epgPresets.map((e) => e.url);
+      } catch { /* fallback to local presets */ }
+      const rawUrls = [...get().sources.filter((s) => s.enabled && s.epgUrl).flatMap((s) => s.epgUrl!.split(',')), ...dynamicUrls, ...EPG_PRESETS.map((p) => p.url)];
+      const urls = Array.from(new Set(rawUrls.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u)))).slice(0, 8);
+      const now = Date.now();
+      const settled = await Promise.allSettled(urls.slice(0, 4).map(async (u) => parseXmltv(await fetchMirrored(u)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS)));
+      const batches = settled.flatMap((r) => (r.status === 'fulfilled' && r.value.length > 0 ? [r.value] : []));
+      if (!batches.length) {
+        for (const u of urls.slice(4)) {
+          try { const n = await get().refreshEpgFromUrl(u); if (n > 0) return n; } catch { /* next */ }
+        }
+        throw new Error('所有 EPG 节点暂不可用');
       }
-      throw lastErr ?? new Error('所有 EPG 节点暂不可用');
+      const merged = mergeEpgPrograms(batches);
+      set({ epgIndex: buildEpgIndex(merged) });
+      void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob));
+      return merged.length;
     },
 
     hydrateLargeData: async () => {
