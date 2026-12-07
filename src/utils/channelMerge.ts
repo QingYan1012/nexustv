@@ -33,6 +33,12 @@ function cleanWith(name: string, compiled: CompiledRule[]): string {
   return s.trim() || name.trim();
 }
 
+export function sanitizeGroupName(raw: string, fallback = '其他频道'): string {
+  const t = raw.trim();
+  if (!t || t.includes('://') || /^(undefined|null|general|http)$/i.test(t)) return fallback;
+  return t.length > 26 ? `${t.slice(0, 24)}…` : t;
+}
+
 export function applyNameCleaner(name: string, rules: NameCleanerRule[]): string {
   return cleanWith(name, compileRules(rules));
 }
@@ -120,9 +126,10 @@ export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>,
       if (r.logo && !logoCandidates.includes(r.logo)) logoCandidates.push(r.logo);
     }
     const displayName = (nameCache.get(primary.name)?.[0] ?? cleanWith(primary.name, compiled)) || cleaned;
+    const grp = sanitizeGroupName(primary.group);
     out.push({
-      key, displayName, primary, routes: capped, qualities, logoCandidates, group: primary.group,
-      isFavorite: favoriteKeys.has(key), searchKey: `${displayName}\0${primary.group}\0${primary.tvgId ?? ''}\0${primary.name}`.toLowerCase(),
+      key, displayName, primary, routes: capped, qualities, logoCandidates, group: grp,
+      isFavorite: favoriteKeys.has(key), searchKey: `${displayName}\0${grp}\0${primary.tvgId ?? ''}\0${primary.name}`.toLowerCase(),
     });
   }
   return out.sort((a, b) => a.isFavorite !== b.isFavorite ? (a.isFavorite ? -1 : 1) : (a.primary.channelNumber ?? 9999) - (b.primary.channelNumber ?? 9999));

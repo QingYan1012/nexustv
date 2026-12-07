@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Grid, History, Layers, List, Play, Radio, RefreshCw, Search, Star } from 'lucide-react';
-import { Modal } from '../components/Overlays';
+import { Modal, ScrollStrip } from '../components/Overlays';
 import { VideoSurface } from '../components/VideoSurface';
 import { VirtualList } from '../components/VirtualList';
 import { findOfficialChannel } from '../data/officialLive';
@@ -92,7 +92,7 @@ export const LiveTvPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+      <ScrollStrip expandable>
         <button onClick={() => setSelectedGroup('ALL')} className={`shrink-0 ${UI.pill(selectedGroup === 'ALL')}`}>全部 ({merged.length})</button>
         <button onClick={() => setSelectedGroup('FAV')} className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-medium ${selectedGroup === 'FAV' ? 'bg-amber-500 text-slate-950' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}`}>★ 收藏 ({favorites.length})</button>
         {groups.map((g) => (!g.hidden || manageGroups) && (
@@ -101,7 +101,7 @@ export const LiveTvPage: React.FC = () => {
             {manageGroups && <button onClick={() => toggleGroupHidden(g.name)} className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]">{g.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>}
           </div>
         ))}
-      </div>
+      </ScrollStrip>
 
       <div className={isSplitPane ? 'grid grid-cols-[1fr_290px] gap-3 lg:grid-cols-[1fr_360px]' : 'block'}>
         <div className="glass-panel overflow-hidden rounded-3xl p-1.5 sm:p-2">

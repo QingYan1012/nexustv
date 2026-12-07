@@ -1,5 +1,6 @@
 import { createStringInterner, sanitizeMediaUrl } from '../contracts.ts';
 import type { ChannelRoute } from '../types/iptv.ts';
+import { sanitizeGroupName } from './channelMerge.ts';
 import { fetchNativeOrWeb } from './tauriBridge.ts';
 
 export interface ParsedPlaylist {
@@ -75,7 +76,7 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
       const left = line.slice(0, comma).trim();
       const right = line.slice(comma + 1).trim();
       if (right.toLowerCase() === '#genre#') {
-        group = intern(left || '默认分组');
+        group = intern(sanitizeGroupName(left, '默认分组'));
         continue;
       }
       for (const part of right.includes('#http') ? right.split('#') : [right]) {
@@ -153,7 +154,7 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
     }
     if (label && !name.includes(label)) name = `${name} (${label})`;
 
-    const group = intern(attrs['group-title'] || extgrp || '未分组');
+    const group = intern(sanitizeGroupName(attrs['group-title'] || extgrp, '未分组'));
     const chNo = parseInt(attrs['tvg-chno'] || attrs['channel-id'] || '', 10);
     const cu = (attrs['catchup'] || attrs['catchup-type'] || '').toLowerCase();
     const days = parseInt(attrs['catchup-days'] || attrs['tvg-rec'] || '', 10);

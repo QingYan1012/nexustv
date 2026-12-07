@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Clock, Database, Download, Eye, Film, Flame, Globe, Lock, Maximize2, Minimize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Smartphone, Sparkles, Star, Tv, Upload } from 'lucide-react';
 import { isValidPinFormat, LIMITS } from '../contracts';
+import { ScrollStrip } from '../components/Overlays';
 import { OFFICIAL_LIVE_CATALOG, officialLiveUrl, type OfficialLiveChannel } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute, type MergedChannel } from '../types/iptv';
@@ -197,7 +198,7 @@ export const OfficialLivePage: React.FC = () => {
           {!officialFullscreen && <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1 truncate"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> 内嵌独立内核直连，扫码登录解锁 4K/8K 可点上方「纯净画面」切换</span><span className="shrink-0 tabular-nums">PID: {selected.pid}</span></div>}
         </div>
         <div className="glass-panel flex flex-col gap-2.5 rounded-3xl p-3 sm:p-4">
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto">{OFFICIAL_CATS.map((cat) => <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 ${UI.pill(category === cat)}`}>{cat}</button>)}</div>
+          <ScrollStrip>{OFFICIAL_CATS.map((cat) => <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 ${UI.pill(category === cat)}`}>{cat}</button>)}</ScrollStrip>
           <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索央视 / 卫视 / CGTN..." className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 pr-3 pl-8 text-xs focus:border-blue-500 focus:outline-none" /></div>
           <div className="max-h-[52vh] space-y-1.5 overflow-y-auto pr-1">
             {filtered.map((ch) => {

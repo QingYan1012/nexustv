@@ -402,3 +402,9 @@ test('Yangshipin Official In-Client Channel Mapping Gate', async () => {
   assert.equal(findOfficialChannel('东南卫视')?.pid, '600002484');
   assert.equal(officialLiveUrl('600001859'), 'https://www.yangshipin.cn/tv/home?pid=600001859');
 });
+
+test('Group Name Sanitization Gate: rejects raw URLs as group pills', async () => {
+  const { sanitizeGroupName } = await import('../channelMerge.ts');
+  assert.equal(sanitizeGroupName('https://raw.githubusercontent.com/kimwang1978/collect-txt/refs/heads/main/bbxx365.txt'), '其他频道');
+  assert.equal(sanitizeGroupName('央视频道'), '央视频道');
+});
