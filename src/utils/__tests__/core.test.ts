@@ -33,8 +33,8 @@ test('normalizeStreamUrl preserves directory trailing slash for relative HLS whi
   );
 });
 
-test('mergeChannels deduplicates URLs, ranks 4K/healthy first, caps at 12, and populates searchKey', () => {
-  const routes: ChannelRoute[] = Array.from({ length: 15 }, (_, i) => ({
+test('mergeChannels deduplicates URLs, ranks 4K/healthy first, caps at 20, and populates searchKey', () => {
+  const routes: ChannelRoute[] = Array.from({ length: 25 }, (_, i) => ({
     id: `r-${i}`,
     sourceId: 's1',
     sourceName: 'S1',
@@ -47,7 +47,7 @@ test('mergeChannels deduplicates URLs, ranks 4K/healthy first, caps at 12, and p
   }));
   const merged = mergeChannels(routes, new Set(['cctv-1']), {}, []);
   assert.equal(merged.length, 1);
-  assert.equal(merged[0].routes.length, 12);
+  assert.equal(merged[0].routes.length, 20);
   assert.equal(merged[0].isFavorite, true);
   assert.equal(merged[0].primary.id, 'r-4');
   assert.ok(merged[0].searchKey.includes('cctv-1'));
@@ -361,4 +361,13 @@ test('Explicit Contracts Gate: frozen LIMITS, numeric clamping, PIN validation, 
   const a = intern(`group-${1}`);
   const b = intern(`group-${1}`);
   assert.equal(a, b);
+});
+
+
+test('20-Route Cap & TV/Mobile Contract Gate: 20 routes per channel and Android TV UA detection', async () => {
+  const { LIMITS, isTvUserAgent } = await import('../../contracts.ts');
+  assert.equal(LIMITS.MAX_ROUTES_PER_CHANNEL, 20);
+  assert.equal(isTvUserAgent('Mozilla/5.0 (Linux; Android 12; BRAVIA 4K VH2) AppleWebKit/537.36'), true);
+  assert.equal(isTvUserAgent('Mozilla/5.0 (Linux; Android 11; MiBOX4) AppleWebKit/537.36'), true);
+  assert.equal(isTvUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) Mobile Safari/537.36'), false);
 });

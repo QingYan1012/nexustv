@@ -3,7 +3,7 @@
  * Frozen at load time so every subsystem shares one deterministic source of truth.
  */
 export const LIMITS = Object.freeze({
-  MAX_ROUTES_PER_CHANNEL: 12,
+  MAX_ROUTES_PER_CHANNEL: 20,
   MAX_VERIFY_ON_IMPORT: 180,
   PROBE_CONCURRENCY: 64,
   PROBE_TIMEOUT_MS: 3200,
@@ -44,6 +44,10 @@ export function sanitizeMediaUrl(raw: string): string | null {
   const s = raw.trim();
   if (!s || s.startsWith('-') || /[\r\n\0]/.test(s)) return null;
   return /^(https?|rtmp|rtsp):\/\/[^\s]+$/i.test(s) ? s : null;
+}
+
+export function isTvUserAgent(ua: string): boolean {
+  return /(?:Android.*(?:TV|AFT|BRAVIA|MiBOX|SHIELD|GoogleTV)|SmartTV|SMART-TV|Tizen|Web0S|CrKey)/i.test(ua);
 }
 
 export function createStringInterner(maxSize = 16_384) {

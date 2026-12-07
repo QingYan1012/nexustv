@@ -161,25 +161,15 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
     const qual = inferQuality(name, attrs['x-resolution'], Number.isFinite(kbps) ? kbps : undefined);
 
     channels.push({
-      id: `${sId}-ch-${idx}`,
-      sourceId: sId,
-      sourceName: sName,
-      name: intern(name),
-      url,
-      tvgId: attrs['tvg-id'] ? intern(attrs['tvg-id']) : undefined,
-      tvgName: attrs['tvg-name'] ? intern(attrs['tvg-name']) : undefined,
-      logo: attrs['tvg-logo'] ? intern(attrs['tvg-logo']) : undefined,
-      group,
-      channelNumber: Number.isFinite(chNo) ? chNo : undefined,
+      id: `${sId}-ch-${idx}`, sourceId: sId, sourceName: sName, name: intern(name), url, group,
+      tvgId: attrs['tvg-id'] ? intern(attrs['tvg-id']) : undefined, tvgName: attrs['tvg-name'] ? intern(attrs['tvg-name']) : undefined,
+      logo: attrs['tvg-logo'] ? intern(attrs['tvg-logo']) : undefined, channelNumber: Number.isFinite(chNo) ? chNo : undefined,
       userAgent: vlcUa || attrs['http-user-agent'] ? intern((vlcUa || attrs['http-user-agent'])!) : undefined,
       referrer: vlcRef || attrs['http-referrer'] ? intern((vlcRef || attrs['http-referrer'])!) : undefined,
       catchup: cu === 'default' || cu === 'append' || cu === 'shift' || cu === 'flussonic' ? cu : undefined,
-      catchupSource: attrs['catchup-source'] || undefined,
-      catchupDays: Number.isFinite(days) ? days : undefined,
-      bitrateKbps: Number.isFinite(kbps) && kbps > 0 ? kbps : undefined,
-      quality: qual,
-      isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group),
-      health: 'unknown',
+      catchupSource: attrs['catchup-source'] || undefined, catchupDays: Number.isFinite(days) ? days : undefined,
+      bitrateKbps: Number.isFinite(kbps) && kbps > 0 ? kbps : undefined, quality: qual,
+      isVod: VOD_EXT_RE.test(url) || VOD_GROUP_RE.test(group), health: 'unknown',
     });
     extinf = ''; extgrp = ''; vlcUa = undefined; vlcRef = undefined;
   }
@@ -187,19 +177,13 @@ export function parseM3U(content: string, sourceId: string, sourceName: string):
 }
 
 export function buildMirrorCandidates(url: string): string[] {
-  const m =
-    url.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i) ??
-    url.match(/^https?:\/\/(?:gcore|fastly|cdn)\.jsdelivr\.net\/gh\/([^/]+)\/([^@]+)@([^/]+)\/(.+)$/i);
+  const m = url.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i) ?? url.match(/^https?:\/\/(?:gcore|fastly|cdn)\.jsdelivr\.net\/gh\/([^/]+)\/([^@]+)@([^/]+)\/(.+)$/i);
   if (!m) return [url];
   const [, owner, repo, branch, p] = m;
-  return Array.from(
-    new Set([
-      `https://gcore.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
-      `https://fastly.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
-      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
-      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${p}`,
-    ]),
-  );
+  return Array.from(new Set([
+    `https://gcore.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`, `https://fastly.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`,
+    `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`, `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${p}`,
+  ]));
 }
 
 export async function fetchTextWithMirrors(url: string): Promise<string> {

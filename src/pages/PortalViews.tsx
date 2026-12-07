@@ -1,19 +1,15 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  Activity, Clock, Database, Download, ExternalLink, Film, Flame, Globe, Lock,
-  Maximize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Sparkles, Star, Tv, Upload,
-} from 'lucide-react';
+import { Activity, Clock, Database, Download, ExternalLink, Film, Flame, Globe, Lock, Maximize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Sparkles, Star, Tv, Upload } from 'lucide-react';
 import { isValidPinFormat, LIMITS } from '../contracts';
 import { OFFICIAL_LIVE_CATALOG, officialLiveUrl, type OfficialLiveChannel } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute, type MergedChannel } from '../types/iptv';
 import { openOfficialWebviewNative } from '../utils/tauriBridge';
 
-declare global { interface Window { NexusAndroid?: { openOfficialLive: (url: string, title: string) => void }; } }
-
 export const DashboardPage: React.FC = () => {
   const { favorites, history, probing, probeProgress, getMergedChannels, getEnabledChannels, getCurrentProgram, playChannel, runHealthProbe, setActiveTab } = useAppStore();
-  const [enabledRoutes, merged] = [getEnabledChannels(), getMergedChannels()];
+  const enabledRoutes = getEnabledChannels();
+  const merged = getMergedChannels();
   const favChannels = useMemo(() => merged.filter((m) => m.isFavorite).slice(0, 8), [merged]);
   const healthyCount = useMemo(() => enabledRoutes.filter((r) => r.health === 'healthy').length, [enabledRoutes]);
   const spotlight = favChannels[0] ?? merged[0];
@@ -25,7 +21,7 @@ export const DashboardPage: React.FC = () => {
         <div className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-gradient-to-br from-slate-900 via-blue-950/85 to-slate-900 p-5 text-white shadow-xl sm:p-8">
           <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div className="max-w-2xl space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-300"><Flame className="h-3.5 w-3.5" /> 智能多源聚合 · 按 / 键秒搜 · 数字键 1-9 直达</div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-300"><Flame className="h-3.5 w-3.5" /> 智能多源聚合 · 按 / 键秒搜 · 数字键 0-9 直达</div>
               <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{spotlight.displayName}</h2>
               <p className="text-xs text-slate-300 sm:text-sm">{spotlightProg ? `正在热播：《${spotlightProg.title}》 — ${spotlightProg.description || spotlight.group}` : `${spotlight.group} · 已聚合 ${spotlight.routes.length} 条高可用线路`}</p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -44,7 +40,7 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: '聚合频道数', val: merged.length, sub: '自动归并同名台', icon: Tv, color: 'text-blue-400' },
-          { label: '总备用线路', val: enabledRoutes.length, sub: '故障毫秒级切换', icon: Sparkles, color: 'text-cyan-400' },
+          { label: '总备用线路', val: enabledRoutes.length, sub: '单台最高 20 路切换', icon: Sparkles, color: 'text-cyan-400' },
           { label: '收藏置顶', val: favorites.length, sub: '优先排布展示', icon: Star, color: 'text-amber-400' },
           { label: '健康在线源', val: healthyCount, sub: '2-Hop 媒体段核验', icon: Activity, color: 'text-emerald-400' },
         ].map(({ label, val, sub, icon: Icon, color }) => (
@@ -56,10 +52,7 @@ export const DashboardPage: React.FC = () => {
         ))}
       </div>
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-bold"><Star className="h-4 w-4 text-amber-400" /> 精选收藏频道</h3>
-          <button onClick={() => setActiveTab('live')} className="text-xs text-blue-400 hover:underline">全部频道 →</button>
-        </div>
+        <div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-sm font-bold"><Star className="h-4 w-4 text-amber-400" /> 精选收藏频道</h3><button onClick={() => setActiveTab('live')} className="text-xs text-blue-400 hover:underline">全部频道 →</button></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(favChannels.length > 0 ? favChannels : merged.slice(0, 8)).map((ch) => {
             const prog = getCurrentProgram(ch.primary);
@@ -175,7 +168,7 @@ export const OfficialLivePage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid gap-4 md:grid-cols-[1.15fr_1fr] landscape:sm:grid-cols-[1.1fr_1fr]">
         <div className="glass-panel overflow-hidden rounded-3xl p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /><h2 className="text-sm font-bold sm:text-base">{selected.label}</h2><span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400">{selected.category} · 官方直连</span></div>
@@ -231,7 +224,6 @@ export const SettingsPage: React.FC = () => {
 
   const uaInput = uaDraft ?? globalHeaders.userAgent;
   const headersInput = headersDraft ?? globalHeaders.customHeaders;
-
   const sliders = [
     { label: 'OSD 自动隐藏时间', text: `${playerSettings.osdTimeoutSec} 秒`, min: LIMITS.OSD_MIN_SEC, max: LIMITS.OSD_MAX_SEC, step: 1, val: playerSettings.osdTimeoutSec, set: (v: number) => updatePlayerSettings({ osdTimeoutSec: v }) },
     { label: 'OSD 面板不透明度', text: `${Math.round(playerSettings.osdOpacity * 100)}%`, min: LIMITS.OSD_MIN_OPACITY, max: LIMITS.OSD_MAX_OPACITY, step: 0.05, val: playerSettings.osdOpacity, set: (v: number) => updatePlayerSettings({ osdOpacity: v }) },
@@ -269,14 +261,12 @@ export const SettingsPage: React.FC = () => {
           ))}
         </div>
       </div>
-
       <div className="glass-panel space-y-3 rounded-3xl p-5">
         <h2 className="flex items-center gap-2 text-sm font-bold"><Globe className="h-4 w-4 text-cyan-400" /> 全局请求头 (User-Agent / 防盗链)</h2>
         <input value={uaInput} onChange={(e) => setUaDraft(e.target.value)} placeholder="默认 User-Agent (如 OkHttp/4.12.0 或 APTV/1.0)" className={UI.input} />
         <textarea value={headersInput} onChange={(e) => setHeadersDraft(e.target.value)} rows={2} placeholder="附加请求头（每行 Key: Value）" className={UI.input} />
         <button onClick={() => { updateGlobalHeaders({ userAgent: uaInput.trim(), customHeaders: headersInput.trim() }); setUaDraft(null); setHeadersDraft(null); setMsg('全局请求头已保存'); }} className={UI.btnPrimary}>保存请求头配置</button>
       </div>
-
       <div className="glass-panel space-y-3 rounded-3xl p-5">
         <h2 className="flex items-center gap-2 text-sm font-bold"><Shield className="h-4 w-4 text-amber-400" /> 应用安全锁 (128-bit 盐 + SHA-256 + 防爆破冷却)</h2>
         <div className="flex flex-wrap items-center gap-2">

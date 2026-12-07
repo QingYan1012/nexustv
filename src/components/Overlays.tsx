@@ -1,8 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle, Cast, Check, ChevronDown, ChevronUp, Download, Globe, Link2, Lock,
-  Maximize2, Pause, Play, QrCode, RefreshCw, Search, Smartphone, Sparkles, Tv, Volume2, VolumeX, X,
-} from 'lucide-react';
+import { AlertTriangle, Cast, Check, ChevronDown, ChevronUp, Download, Globe, Link2, Lock, Maximize2, Pause, Play, QrCode, RefreshCw, Search, Smartphone, Sparkles, Tv, Volume2, VolumeX, X } from 'lucide-react';
 import { LIMITS } from '../contracts';
 import { PUBLIC_INDEX_PRESETS } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
@@ -13,16 +10,13 @@ import { castDlnaStream, discoverDlnaDevices, type DlnaDeviceInfo } from '../uti
 
 const LazyVideoSurface = lazy(() => import('./VideoSurface').then((m) => ({ default: m.VideoSurface })));
 
-export const Modal: React.FC<{ open: boolean; onClose: () => void; title?: React.ReactNode; maxWidth?: string; children: React.ReactNode }> = ({
-  open, onClose, title, maxWidth = 'max-w-md', children,
-}) => {
+export const Modal: React.FC<{ open: boolean; onClose: () => void; title?: React.ReactNode; maxWidth?: string; children: React.ReactNode }> = ({ open, onClose, title, maxWidth = 'max-w-md', children }) => {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
-
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
@@ -39,9 +33,7 @@ export const Modal: React.FC<{ open: boolean; onClose: () => void; title?: React
   );
 };
 
-export const NexusLogo: React.FC<{ size?: number; showWordmark?: boolean; compact?: boolean; className?: string }> = ({
-  size = 34, showWordmark = true, compact = false, className = '',
-}) => (
+export const NexusLogo: React.FC<{ size?: number; showWordmark?: boolean; compact?: boolean; className?: string }> = ({ size = 34, showWordmark = true, compact = false, className = '' }) => (
   <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className="shrink-0 drop-shadow-[0_4px_12px_rgba(59,130,246,0.3)]">
       <defs>
@@ -70,7 +62,6 @@ export const AppLockOverlay: React.FC = () => {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   if (!pinLocked) return null;
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const waitSec = Math.ceil((pinLockoutUntil - Date.now()) / 1000);
@@ -81,7 +72,6 @@ export const AppLockOverlay: React.FC = () => {
       setInput('');
     }
   };
-
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B0D12]/95 p-4 backdrop-blur-2xl">
       <form onSubmit={submit} className="glass-panel w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl">
@@ -97,26 +87,23 @@ export const AppLockOverlay: React.FC = () => {
 };
 
 export const MiniPlayer: React.FC = () => {
-  const { activeRoute, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, setFullscreenPlayer, setIsPlaying, stopPlayback, updatePlayerSettings } = useAppStore();
+  const { activeRoute, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, cycleRoute, setFullscreenPlayer, setIsPlaying, stopPlayback, updatePlayerSettings } = useAppStore();
   if (!activeRoute || !activePlayUrl || isFullscreenPlayer) return null;
-
   return (
-    <div className="glass-panel fixed right-4 bottom-20 z-40 w-72 overflow-hidden rounded-2xl shadow-2xl md:bottom-5 md:w-80">
-      <div className="relative aspect-video bg-black">
-        <Suspense fallback={null}>
-          <LazyVideoSurface url={activePlayUrl} userAgent={activeRoute.userAgent || globalHeaders.userAgent || undefined} referrer={activeRoute.referrer} muted={playerSettings.muted} volume={playerSettings.volume} playing={isPlaying} className="h-full w-full" />
-        </Suspense>
-        <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-black/50 p-2.5 text-white">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold">{activeRoute.name}</span>
-            <button onClick={stopPlayback} className="rounded-lg bg-black/50 p-1 hover:bg-red-500/80"><X className="h-3.5 w-3.5" /></button>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => setIsPlaying(!isPlaying)} className="rounded-lg bg-white/15 p-1.5 hover:bg-white/25">{isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</button>
-              <button onClick={() => updatePlayerSettings({ muted: !playerSettings.muted })} className="rounded-lg bg-white/15 p-1.5 hover:bg-white/25">{playerSettings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}</button>
+    <div className="glass-panel fixed right-3 bottom-[4.5rem] left-3 z-40 overflow-hidden rounded-2xl shadow-2xl sm:left-auto sm:w-72 md:right-4 md:bottom-5 md:w-80">
+      <div className="relative flex items-center gap-3 p-2 sm:block sm:aspect-video sm:bg-black sm:p-0">
+        <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-xl bg-black sm:h-full sm:w-full sm:rounded-none">
+          <Suspense fallback={null}><LazyVideoSurface url={activePlayUrl} userAgent={activeRoute.userAgent || globalHeaders.userAgent || undefined} referrer={activeRoute.referrer} muted={playerSettings.muted} volume={playerSettings.volume} playing={isPlaying} className="h-full w-full" /></Suspense>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 sm:absolute sm:inset-0 sm:bg-gradient-to-t sm:from-black/80 sm:via-transparent sm:to-black/50 sm:p-2.5 sm:text-white">
+          <div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-bold">{activeRoute.name}</span><button onClick={stopPlayback} className="rounded-lg bg-black/30 p-1 hover:bg-red-500/80"><X className="h-3.5 w-3.5" /></button></div>
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1">
+              <button onClick={() => setIsPlaying(!isPlaying)} className="rounded-lg bg-[var(--bg-elevated)] p-1.5 sm:bg-white/15">{isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</button>
+              <button onClick={() => updatePlayerSettings({ muted: !playerSettings.muted })} className="rounded-lg bg-[var(--bg-elevated)] p-1.5 sm:bg-white/15">{playerSettings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}</button>
+              <button onClick={() => cycleRoute(1)} className="rounded-lg bg-[var(--bg-elevated)] px-2 py-1 text-[10px] font-semibold sm:bg-white/15">换源</button>
             </div>
-            <button onClick={() => setFullscreenPlayer(true)} className="flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-medium hover:bg-blue-500"><Maximize2 className="h-3 w-3" /> 全屏</button>
+            <button onClick={() => setFullscreenPlayer(true)} className="flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-500"><Maximize2 className="h-3 w-3" /> 全屏</button>
           </div>
         </div>
       </div>
@@ -128,7 +115,6 @@ export const CastModal: React.FC<{ open: boolean; onClose: () => void; route: Ch
   const [devices, setDevices] = useState<DlnaDeviceInfo[]>([]);
   const [scanning, setScanning] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
   const scan = async () => {
     setScanning(true);
     setStatusMsg(null);
@@ -138,25 +124,16 @@ export const CastModal: React.FC<{ open: boolean; onClose: () => void; route: Ch
       if (!list.length) setStatusMsg('未发现局域网 DLNA 渲染器');
     } catch (e) { setStatusMsg(e instanceof Error ? e.message : '扫描失败'); } finally { setScanning(false); }
   };
-
   useEffect(() => {
     if (!open) return;
     let active = true;
     discoverDlnaDevices().then((l) => { if (active) { setDevices(l); setStatusMsg(l.length ? null : '未发现局域网 DLNA 渲染器'); } }).catch(() => {});
     return () => { active = false; };
   }, [open]);
-
   return (
     <Modal open={open} onClose={onClose} title={<><Cast className="h-5 w-5 text-blue-400" /><span>DLNA 局域网投屏</span></>}>
-      {Boolean(route.userAgent || route.referrer) && (
-        <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>该线路携带防盗链头，部分电视直拉可能受限。</span>
-        </div>
-      )}
-      <div className="mb-3 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-        <span>目标流：{route.name}</span>
-        <button onClick={scan} disabled={scanning} className="inline-flex items-center gap-1 text-blue-400 hover:underline"><RefreshCw className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />重新扫描</button>
-      </div>
+      {Boolean(route.userAgent || route.referrer) && <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>该线路携带防盗链头，部分电视直拉可能受限。</span></div>}
+      <div className="mb-3 flex items-center justify-between text-xs text-[var(--text-secondary)]"><span>目标流：{route.name}</span><button onClick={scan} disabled={scanning} className="inline-flex items-center gap-1 text-blue-400 hover:underline"><RefreshCw className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />重新扫描</button></div>
       <div className="space-y-2">
         {devices.map((dev) => (
           <button key={dev.id} onClick={async () => { try { await castDlnaStream({ controlUrl: dev.control_url, streamUrl, title: route.name }); setStatusMsg(`已投送至 ${dev.friendly_name}`); } catch (e) { setStatusMsg(e instanceof Error ? e.message : '投屏失败'); } }} className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left hover:border-blue-500/50">
@@ -192,7 +169,6 @@ export const RemoteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
 export const CommandPalette: React.FC = () => {
   const { commandPaletteOpen: open, setCommandPaletteOpen: setOpen, getMergedChannels, getCurrentProgram, playChannel } = useAppStore();
   const [query, setQuery] = useState('');
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -204,7 +180,6 @@ export const CommandPalette: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, setOpen]);
-
   const merged = getMergedChannels();
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -216,7 +191,6 @@ export const CommandPalette: React.FC = () => {
     }
     return out;
   }, [merged, query, getCurrentProgram]);
-
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/70 px-4 pt-16 backdrop-blur-sm" onClick={() => setOpen(false)}>
@@ -232,11 +206,7 @@ export const CommandPalette: React.FC = () => {
             return (
               <button key={ch.key} onClick={() => { playChannel(ch); setOpen(false); }} className="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-[var(--bg-hover)]">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{ch.displayName}</span>
-                    <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.group}</span>
-                    {ch.routes.length > 1 && <span className="inline-flex items-center gap-0.5 text-[10px] text-cyan-400"><Sparkles className="h-2.5 w-2.5" />{ch.routes.length}路</span>}
-                  </div>
+                  <div className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{ch.displayName}</span><span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.group}</span>{ch.routes.length > 1 && <span className="inline-flex items-center gap-0.5 text-[10px] text-cyan-400"><Sparkles className="h-2.5 w-2.5" />{ch.routes.length}路</span>}</div>
                   {prog && <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">正在播出：{prog.title}</p>}
                 </div>
                 <Play className="h-4 w-4 shrink-0 text-blue-400" />

@@ -87,13 +87,7 @@ function routeRank(r: ChannelRoute): number {
   return h + q + br + Math.min(r.latencyMs ?? 500, 999) * 0.1;
 }
 
-export function mergeChannels(
-  routes: ChannelRoute[],
-  favoriteKeys: Set<string>,
-  preferredRouteByKey: Record<string, string>,
-  cleanerRules: NameCleanerRule[],
-  maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL,
-): MergedChannel[] {
+export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>, preferredRouteByKey: Record<string, string>, cleanerRules: NameCleanerRule[], maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL): MergedChannel[] {
   const compiled = compileRules(cleanerRules);
   const nameCache = new Map<string, [string, string]>();
   const buckets = new Map<string, { cleaned: string; list: ChannelRoute[]; urls: Set<string> }>();
@@ -119,8 +113,7 @@ export function mergeChannels(
     const capped = list.length > maxRoutes ? list.slice(0, maxRoutes) : list;
     const prefId = preferredRouteByKey[key];
     let primary = capped[0];
-    const qualities: string[] = [];
-    const logoCandidates: string[] = [];
+    const [qualities, logoCandidates]: [string[], string[]] = [[], []];
     for (const r of capped) {
       if (prefId && r.id === prefId) primary = r;
       if (r.quality && !qualities.includes(r.quality)) qualities.push(r.quality);
@@ -128,19 +121,9 @@ export function mergeChannels(
     }
     const displayName = (nameCache.get(primary.name)?.[0] ?? cleanWith(primary.name, compiled)) || cleaned;
     out.push({
-      key,
-      displayName,
-      primary,
-      routes: capped,
-      qualities,
-      logoCandidates,
-      group: primary.group,
-      isFavorite: favoriteKeys.has(key),
-      searchKey: `${displayName}\0${primary.group}\0${primary.tvgId ?? ''}\0${primary.name}`.toLowerCase(),
+      key, displayName, primary, routes: capped, qualities, logoCandidates, group: primary.group,
+      isFavorite: favoriteKeys.has(key), searchKey: `${displayName}\0${primary.group}\0${primary.tvgId ?? ''}\0${primary.name}`.toLowerCase(),
     });
   }
-
-  return out.sort((a, b) =>
-    a.isFavorite !== b.isFavorite ? (a.isFavorite ? -1 : 1) : (a.primary.channelNumber ?? 9999) - (b.primary.channelNumber ?? 9999),
-  );
+  return out.sort((a, b) => a.isFavorite !== b.isFavorite ? (a.isFavorite ? -1 : 1) : (a.primary.channelNumber ?? 9999) - (b.primary.channelNumber ?? 9999));
 }

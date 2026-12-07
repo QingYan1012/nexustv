@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { AppShell } from './components/AppShell';
 import { AppLockOverlay, CommandPalette, MiniPlayer } from './components/Overlays';
@@ -15,7 +15,7 @@ export function App() {
   const {
     activeTab, theme, tvMode, isFullscreenPlayer, commandPaletteOpen, activeRoute, playerSettings,
     hydrateLargeData, detectNetworkRegion, runHealthProbe, runDueSilentRefreshes,
-    getMergedChannels, playChannel, setFullscreenPlayer, updatePlayerSettings,
+    getMergedChannels, playChannel, setActiveTab, setCommandPaletteOpen, setFullscreenPlayer, updatePlayerSettings,
   } = useAppStore(
     useShallow((s) => ({
       activeTab: s.activeTab, theme: s.theme, tvMode: s.tvMode,
@@ -24,9 +24,13 @@ export function App() {
       hydrateLargeData: s.hydrateLargeData, detectNetworkRegion: s.detectNetworkRegion,
       runHealthProbe: s.runHealthProbe, runDueSilentRefreshes: s.runDueSilentRefreshes,
       getMergedChannels: s.getMergedChannels, playChannel: s.playChannel,
+      setActiveTab: s.setActiveTab, setCommandPaletteOpen: s.setCommandPaletteOpen,
       setFullscreenPlayer: s.setFullscreenPlayer, updatePlayerSettings: s.updatePlayerSettings,
     })),
   );
+
+  const [numBuffer, setNumBuffer] = useState('');
+  const numTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const timers: number[] = [];
@@ -49,14 +53,43 @@ export function App() {
   }, [theme, tvMode]);
 
   useEffect(() => {
+    const win = window as Window & { __nexusBack?: () => boolean };
+    win.__nexusBack = () => {
+      if (commandPaletteOpen) { setCommandPaletteOpen(false); return true; }
+      if (isFullscreenPlayer) { setFullscreenPlayer(false); return true; }
+      if (activeTab !== 'live') { setActiveTab('live'); return true; }
+      return false;
+    };
+    return () => { delete win.__nexusBack; };
+  }, [commandPaletteOpen, isFullscreenPlayer, activeTab, setCommandPaletteOpen, setFullscreenPlayer, setActiveTab]);
+
+  useEffect(() => {
+    const commitNumericChannel = (buf: string) => {
+      const chNum = Number(buf);
+      const list = getMergedChannels();
+      const target = chNum >= 1 ? (list[chNum - 1] ?? list.find((m) => m.primary.channelNumber === chNum)) : undefined;
+      setNumBuffer('');
+      if (target) playChannel(target);
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (commandPaletteOpen || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if (e.key >= '1' && e.key <= '9') {
-        const target = getMergedChannels()[Number(e.key) - 1];
-        if (target) { e.preventDefault(); playChannel(target); }
+      if (e.key >= '0' && e.key <= '9') {
+        if (!numBuffer && e.key === '0') return;
+        e.preventDefault();
+        const nextBuf = (numBuffer + e.key).slice(0, 4);
+        setNumBuffer(nextBuf);
+        if (numTimerRef.current) window.clearTimeout(numTimerRef.current);
+        numTimerRef.current = window.setTimeout(() => commitNumericChannel(nextBuf), 900);
+        return;
+      }
+      if (e.key === 'Enter' && numBuffer) {
+        e.preventDefault();
+        if (numTimerRef.current) window.clearTimeout(numTimerRef.current);
+        commitNumericChannel(numBuffer);
         return;
       }
       if (e.key.toLowerCase() === 'm' && activeRoute) {
@@ -76,7 +109,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tvMode, isFullscreenPlayer, commandPaletteOpen, activeRoute, playerSettings.muted, getMergedChannels, playChannel, setFullscreenPlayer, updatePlayerSettings]);
+  }, [tvMode, isFullscreenPlayer, commandPaletteOpen, activeRoute, playerSettings.muted, numBuffer, getMergedChannels, playChannel, setFullscreenPlayer, updatePlayerSettings]);
 
   return (
     <>
@@ -91,6 +124,11 @@ export function App() {
           {activeTab === 'settings' && <SettingsPage />}
         </Suspense>
       </AppShell>
+      {numBuffer && (
+        <div className="pointer-events-none fixed top-16 right-6 z-[90] rounded-2xl border border-blue-400/40 bg-[#0B0D12]/92 px-5 py-3 text-2xl font-extrabold tracking-widest text-blue-400 tabular-nums shadow-2xl backdrop-blur-xl">
+          CH {numBuffer}
+        </div>
+      )}
       <CommandPalette />
       <MiniPlayer />
       <Suspense fallback={null}>

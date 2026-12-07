@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { clampNum, isValidPinFormat, LIMITS } from '../contracts';
+import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS } from '../contracts';
 import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '../data/demoData';
 import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS } from '../data/presets';
 import type {
@@ -73,8 +73,9 @@ export interface AppStore extends AppStateData {
   setVerifyOnImport: (v: boolean) => void; setPruneOfflineOnImport: (v: boolean) => void; setIndexPagesText: (t: string) => void;
   setSourceRefreshHours: (id: string, h: number) => void; detectNetworkRegion: () => Promise<void>;
   runDueSilentRefreshes: () => Promise<void>; autoDiscoverOpenSources: () => Promise<void>;
-  playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram) => void;
-  switchRoute: (channelKey: string, route: ChannelRoute) => void; autoFailoverRoute: () => boolean; stopPlayback: () => void;
+  playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram, fullscreen?: boolean) => void;
+  switchRoute: (channelKey: string, route: ChannelRoute) => void; cycleRoute: (step?: 1 | -1) => ChannelRoute | null;
+  autoFailoverRoute: () => boolean; stopPlayback: () => void;
   setFullscreenPlayer: (full: boolean) => void; setIsPlaying: (playing: boolean) => void; zapChannel: (dir: 'next' | 'prev') => void;
   toggleFavorite: (key: string) => void; toggleGroupHidden: (group: string) => void; toggleSourceEnabled: (id: string) => void; removeSource: (id: string) => void;
   addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string }) => Promise<void>;
@@ -168,8 +169,10 @@ export const useAppStore = create<AppStore>((set, get) => {
     return Array.from(counts, ([name, count]) => ({ name, count, hidden: hidden.has(name) }));
   }, () => [getMergedChannels(), get().hiddenGroups]);
 
+  const autoTv = typeof window !== 'undefined' && (Boolean((window as { NexusAndroid?: { isTvDevice?: () => boolean } }).NexusAndroid?.isTvDevice?.()) || isTvUserAgent(navigator.userAgent));
+
   return {
-    activeTab: 'home', theme: init.theme ?? 'dark', tvMode: init.tvMode ?? false,
+    activeTab: 'live', theme: init.theme ?? 'dark', tvMode: init.tvMode ?? autoTv,
     sidebarCompact: init.sidebarCompact ?? false, liveViewMode: init.liveViewMode ?? 'merged',
     commandPaletteOpen: false, sources: init.sources ?? DEMO_SOURCES,
     channels: init.channels ?? DEMO_CHANNELS, epgIndex: DEMO_EPG_INDEX,
@@ -270,12 +273,12 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({ discoverProgress: { running: false, stage: `完成：入库 ${alive.length} 条可用线路`, done: slice.length, total: slice.length, foundPlaylists: playlistUrls.size, aliveRoutes: alive.length } });
     },
 
-    playChannel: (merged, route, catchup) => {
+    playChannel: (merged, route, catchup, fullscreen = true) => {
       const chosen = route ?? merged.primary;
       const entry: WatchHistoryItem = { channelKey: merged.key, channelName: merged.displayName, logo: merged.logoCandidates[0], group: merged.group, routeId: chosen.id, watchedAt: Date.now(), programTitle: catchup?.title ?? get().getCurrentProgram(chosen)?.title };
       set((s) => ({
         activeChannelKey: merged.key, activeRoute: chosen, activeCatchupProgram: catchup ?? null,
-        activePlayUrl: catchup ? buildCatchupUrl(chosen, catchup) : chosen.url, isFullscreenPlayer: true, isPlaying: true,
+        activePlayUrl: catchup ? buildCatchupUrl(chosen, catchup) : chosen.url, isFullscreenPlayer: fullscreen, isPlaying: true,
         history: [entry, ...s.history.filter((h) => h.channelKey !== merged.key)].slice(0, LIMITS.MAX_HISTORY_ITEMS),
       }));
       persistNow();
@@ -285,6 +288,16 @@ export const useAppStore = create<AppStore>((set, get) => {
       const cu = get().activeCatchupProgram;
       set((s) => ({ activeRoute: route, activePlayUrl: cu ? buildCatchupUrl(route, cu) : route.url, isPlaying: true, preferredRouteByKey: { ...s.preferredRouteByKey, [key]: route.id } }));
       persistNow();
+    },
+
+    cycleRoute: (step = 1) => {
+      const { activeChannelKey, activeRoute } = get();
+      const merged = activeChannelKey ? getMergedChannels().find((m) => m.key === activeChannelKey) : undefined;
+      if (!merged || !activeRoute || merged.routes.length <= 1) return null;
+      const idx = merged.routes.findIndex((r) => r.id === activeRoute.id);
+      const next = merged.routes[((idx === -1 ? 0 : idx) + step + merged.routes.length) % merged.routes.length];
+      get().switchRoute(merged.key, next);
+      return next;
     },
 
     autoFailoverRoute: () => {

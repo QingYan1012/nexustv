@@ -1,21 +1,19 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export interface DlnaDeviceInfo {
-  id: string;
-  location: string;
-  friendly_name: string;
-  host: string;
-  control_url: string;
+export interface DlnaDeviceInfo { id: string; location: string; friendly_name: string; host: string; control_url: string; }
+export interface ProbeOutcome { ok: boolean; latencyMs: number; skipped?: boolean; }
+export interface NexusAndroidApi {
+  openOfficialLive: (url: string, title: string) => void;
+  setOrientation?: (mode: 'landscape' | 'portrait' | 'auto') => void;
+  setImmersive?: (fullscreen: boolean) => void;
+  isTvDevice?: () => boolean;
 }
 
-export interface ProbeOutcome {
-  ok: boolean;
-  latencyMs: number;
-  skipped?: boolean;
+declare global {
+  interface Window { NexusAndroid?: NexusAndroidApi; }
 }
 
 export const isTauriRuntime = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-
 export const isDevServerProxyAvailable = (): boolean =>
   typeof window !== 'undefined' && !isTauriRuntime() && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
@@ -34,11 +32,7 @@ export async function probeUrlsBatchUnified(urls: string[], ua = 'NexusTV/0.3.0'
     return res.map((r) => ({ ok: r.ok, latencyMs: r.latency_ms }));
   }
   if (isDevServerProxyAvailable()) {
-    const res = await fetch('/api/probe-batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ urls, ua, concurrency }),
-    });
+    const res = await fetch('/api/probe-batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urls, ua, concurrency }) });
     if (res.ok) return (await res.json()) as ProbeOutcome[];
   }
   return urls.map(() => ({ ok: true, latencyMs: 0, skipped: true }));
@@ -61,22 +55,26 @@ export async function launchMpvExternal(p: { url: string; title: string; userAge
 }
 
 export async function discoverDlnaDevices(): Promise<DlnaDeviceInfo[]> {
-  if (!isTauriRuntime()) {
-    return [{ id: 'demo-tv-1', location: 'http://192.168.1.88:49152/description.xml', friendly_name: '客厅电视 (Web 预览模拟设备)', host: '192.168.1.88', control_url: 'http://192.168.1.88:49152/upnp/control/AVTransport1' }];
-  }
+  if (!isTauriRuntime()) return [{ id: 'demo-tv-1', location: 'http://192.168.1.88:49152/description.xml', friendly_name: '客厅电视 (Web 预览模拟设备)', host: '192.168.1.88', control_url: 'http://192.168.1.88:49152/upnp/control/AVTransport1' }];
   return invoke<DlnaDeviceInfo[]>('discover_dlna_devices');
 }
 
-export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string; title: string }) => {
-  if (isTauriRuntime()) await invoke('cast_dlna_stream', p);
-};
-export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => {
-  if (isTauriRuntime()) await invoke('start_script_service', p);
-};
-export const stopScriptServiceNative = async (id: string) => {
-  if (isTauriRuntime()) await invoke('stop_script_service', { id });
-};
+export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string; title: string }) => { if (isTauriRuntime()) await invoke('cast_dlna_stream', p); };
+export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => { if (isTauriRuntime()) await invoke('start_script_service', p); };
+export const stopScriptServiceNative = async (id: string) => { if (isTauriRuntime()) await invoke('stop_script_service', { id }); };
 export const openOfficialWebviewNative = async (url: string, title: string) => {
   if (isTauriRuntime()) await invoke('open_official_webview', { url, title });
   else window.open(url, '_blank', 'noopener,noreferrer');
 };
+
+export function setDeviceOrientation(mode: 'landscape' | 'portrait' | 'auto'): void {
+  if (typeof window !== 'undefined') window.NexusAndroid?.setOrientation?.(mode);
+  const ori = typeof screen !== 'undefined' ? (screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void>; unlock?: () => void }) : undefined;
+  if (!ori) return;
+  if (mode === 'auto') ori.unlock?.();
+  else void ori.lock?.(mode)?.catch(() => {});
+}
+
+export function setImmersiveMode(fullscreen: boolean): void {
+  if (typeof window !== 'undefined') window.NexusAndroid?.setImmersive?.(fullscreen);
+}
