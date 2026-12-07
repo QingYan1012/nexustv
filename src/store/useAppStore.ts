@@ -61,7 +61,7 @@ export interface AppStateData {
   isPlaying: boolean; probing: boolean; probeProgress: { done: number; total: number };
   networkRegion: NetworkRegion; detectedRegion: 'cn' | 'overseas'; verifyOnImport: boolean;
   pruneOfflineOnImport: boolean; importVerifyStatus: string | null; indexPagesText: string;
-  epgUpdatedAt?: number; syncingAll: boolean;
+  epgUpdatedAt?: number; syncingAll: boolean; officialPid: string; officialFullscreen: boolean;
   discoverProgress: { running: boolean; stage: string; done: number; total: number; foundPlaylists: number; aliveRoutes: number } | null;
 }
 
@@ -69,7 +69,7 @@ export interface AppStore extends AppStateData {
   getEnabledChannels: () => ChannelRoute[]; getMergedChannels: () => MergedChannel[];
   getGroups: () => { name: string; count: number; hidden: boolean }[]; getEpgIndex: () => EpgIndex;
   getCurrentProgram: (ch: ChannelRoute) => EpgProgram | undefined; getProgramsForChannel: (ch: ChannelRoute) => EpgProgram[];
-  setActiveTab: (tab: NavTab) => void; setTheme: (theme: ThemeMode) => void; toggleTvMode: () => void; toggleSidebarCompact: () => void;
+  setActiveTab: (tab: NavTab) => void; openOfficialChannel: (pid: string, fullscreen?: boolean) => void; setOfficialFullscreen: (full: boolean) => void; setTheme: (theme: ThemeMode) => void; toggleTvMode: () => void; toggleSidebarCompact: () => void;
   setLiveViewMode: (mode: LiveViewMode) => void; setCommandPaletteOpen: (open: boolean) => void; setNetworkRegion: (r: NetworkRegion) => void;
   setVerifyOnImport: (v: boolean) => void; setPruneOfflineOnImport: (v: boolean) => void; setIndexPagesText: (t: string) => void;
   setSourceRefreshHours: (id: string, h: number) => void; detectNetworkRegion: () => Promise<void>;
@@ -192,14 +192,16 @@ export const useAppStore = create<AppStore>((set, get) => {
     networkRegion: init.networkRegion ?? 'auto', detectedRegion: 'cn',
     verifyOnImport: init.verifyOnImport ?? true, pruneOfflineOnImport: init.pruneOfflineOnImport ?? true,
     importVerifyStatus: null, indexPagesText: init.indexPagesText ?? DEFAULT_INDEX_PAGES_TEXT,
-    epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, discoverProgress: null,
+    epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, officialPid: '600001859', officialFullscreen: false, discoverProgress: null,
 
     getEnabledChannels, getMergedChannels, getGroups,
     getEpgIndex: () => get().epgIndex,
     getCurrentProgram: (ch) => findActiveProgram(get().epgIndex, ch),
     getProgramsForChannel: (ch) => lookupChannelPrograms(get().epgIndex, ch),
 
-    setActiveTab: (activeTab) => set({ activeTab }),
+    setActiveTab: (activeTab) => set((s) => ({ activeTab, officialFullscreen: activeTab === 'official' ? s.officialFullscreen : false })),
+    openOfficialChannel: (officialPid, fullscreen = false) => set({ officialPid, officialFullscreen: fullscreen, activeTab: 'official', isFullscreenPlayer: false, activePlayUrl: null, isPlaying: false }),
+    setOfficialFullscreen: (officialFullscreen) => set({ officialFullscreen }),
     setTheme: (theme) => { set({ theme }); persistNow(); },
     toggleTvMode: () => { set((s) => ({ tvMode: !s.tvMode })); persistNow(); },
     toggleSidebarCompact: () => { set((s) => ({ sidebarCompact: !s.sidebarCompact })); persistNow(); },

@@ -4,6 +4,7 @@ export interface DlnaDeviceInfo { id: string; location: string; friendly_name: s
 export interface ProbeOutcome { ok: boolean; latencyMs: number; skipped?: boolean; }
 export interface NexusAndroidApi {
   openOfficialLive: (url: string, title: string) => void;
+  controlOfficialEmbed?: (action: string, url: string, x: number, y: number, width: number, height: number, pureMode: boolean) => void;
   setOrientation?: (mode: 'landscape' | 'portrait' | 'auto') => void;
   setImmersive?: (fullscreen: boolean) => void;
   isTvDevice?: () => boolean;
@@ -69,10 +70,14 @@ export async function discoverDlnaDevices(): Promise<DlnaDeviceInfo[]> {
 export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string; title: string }) => { if (isTauriRuntime()) await invoke('cast_dlna_stream', p); };
 export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => { if (isTauriRuntime()) await invoke('start_script_service', p); };
 export const stopScriptServiceNative = async (id: string) => { if (isTauriRuntime()) await invoke('stop_script_service', { id }); };
-export const openOfficialWebviewNative = async (url: string, title: string) => {
-  if (isTauriRuntime()) await invoke('open_official_webview', { url, title });
-  else window.open(url, '_blank', 'noopener,noreferrer');
-};
+export const isNativeEmbedCapable = (): boolean => typeof window !== 'undefined' && (Boolean(window.NexusAndroid?.controlOfficialEmbed) || isTauriRuntime());
+export async function controlOfficialEmbedUnified(p: { action: 'mount' | 'bounds' | 'pure' | 'reload' | 'close'; url?: string; x?: number; y?: number; width?: number; height?: number; pureMode?: boolean }): Promise<void> {
+  if (typeof window !== 'undefined' && window.NexusAndroid?.controlOfficialEmbed) {
+    window.NexusAndroid.controlOfficialEmbed(p.action, p.url ?? '', p.x ?? 0, p.y ?? 0, p.width ?? 0, p.height ?? 0, p.pureMode ?? true);
+    return;
+  }
+  if (isTauriRuntime()) await invoke('control_official_embed', { action: p.action, url: p.url ?? null, x: p.x ?? null, y: p.y ?? null, width: p.width ?? null, height: p.height ?? null, pureMode: p.pureMode ?? null });
+}
 
 export function setDeviceOrientation(mode: 'landscape' | 'portrait' | 'auto'): void {
   if (typeof window !== 'undefined') window.NexusAndroid?.setOrientation?.(mode);

@@ -13,19 +13,19 @@ const PlayerOverlay = lazy(() => import('./components/PlayerOverlay').then((m) =
 
 export function App() {
   const {
-    activeTab, theme, tvMode, isFullscreenPlayer, commandPaletteOpen, activeRoute, playerSettings,
+    activeTab, theme, tvMode, isFullscreenPlayer, officialFullscreen, commandPaletteOpen, activeRoute, playerSettings,
     hydrateLargeData, detectNetworkRegion, runHealthProbe, runDueSilentRefreshes,
-    getMergedChannels, playChannel, setActiveTab, setCommandPaletteOpen, setFullscreenPlayer, updatePlayerSettings,
+    getMergedChannels, playChannel, setActiveTab, setCommandPaletteOpen, setFullscreenPlayer, setOfficialFullscreen, updatePlayerSettings,
   } = useAppStore(
     useShallow((s) => ({
       activeTab: s.activeTab, theme: s.theme, tvMode: s.tvMode,
-      isFullscreenPlayer: s.isFullscreenPlayer, commandPaletteOpen: s.commandPaletteOpen,
+      isFullscreenPlayer: s.isFullscreenPlayer, officialFullscreen: s.officialFullscreen, commandPaletteOpen: s.commandPaletteOpen,
       activeRoute: s.activeRoute, playerSettings: s.playerSettings,
       hydrateLargeData: s.hydrateLargeData, detectNetworkRegion: s.detectNetworkRegion,
       runHealthProbe: s.runHealthProbe, runDueSilentRefreshes: s.runDueSilentRefreshes,
       getMergedChannels: s.getMergedChannels, playChannel: s.playChannel,
       setActiveTab: s.setActiveTab, setCommandPaletteOpen: s.setCommandPaletteOpen,
-      setFullscreenPlayer: s.setFullscreenPlayer, updatePlayerSettings: s.updatePlayerSettings,
+      setFullscreenPlayer: s.setFullscreenPlayer, setOfficialFullscreen: s.setOfficialFullscreen, updatePlayerSettings: s.updatePlayerSettings,
     })),
   );
 
@@ -57,11 +57,12 @@ export function App() {
     win.__nexusBack = () => {
       if (commandPaletteOpen) { setCommandPaletteOpen(false); return true; }
       if (isFullscreenPlayer) { setFullscreenPlayer(false); return true; }
+      if (officialFullscreen) { setOfficialFullscreen(false); return true; }
       if (activeTab !== 'live') { setActiveTab('live'); return true; }
       return false;
     };
     return () => { delete win.__nexusBack; };
-  }, [commandPaletteOpen, isFullscreenPlayer, activeTab, setCommandPaletteOpen, setFullscreenPlayer, setActiveTab]);
+  }, [commandPaletteOpen, isFullscreenPlayer, officialFullscreen, activeTab, setCommandPaletteOpen, setFullscreenPlayer, setOfficialFullscreen, setActiveTab]);
 
   useEffect(() => {
     const commitNumericChannel = (buf: string) => {
@@ -77,6 +78,7 @@ export function App() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+      if (e.key === 'Escape' && officialFullscreen) { e.preventDefault(); setOfficialFullscreen(false); return; }
       if (e.key >= '0' && e.key <= '9') {
         if (!numBuffer && e.key === '0') return;
         e.preventDefault();
@@ -109,7 +111,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tvMode, isFullscreenPlayer, commandPaletteOpen, activeRoute, playerSettings.muted, numBuffer, getMergedChannels, playChannel, setFullscreenPlayer, updatePlayerSettings]);
+  }, [tvMode, isFullscreenPlayer, officialFullscreen, commandPaletteOpen, activeRoute, playerSettings.muted, numBuffer, getMergedChannels, playChannel, setFullscreenPlayer, setOfficialFullscreen, updatePlayerSettings]);
 
   return (
     <>

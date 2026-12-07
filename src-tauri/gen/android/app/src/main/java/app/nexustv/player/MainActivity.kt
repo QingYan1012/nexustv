@@ -1,33 +1,42 @@
 package app.nexustv.player
 
-import android.app.Dialog
 import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.math.roundToInt
+
+private const val YSP_DESKTOP_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
+
+private const val YSP_INIT_JS =
+  "(function(){if(window.__nexusYspInit)return;window.__nexusYspInit=true;if(typeof window.__nexusYspPure==='undefined')window.__nexusYspPure=true;function sync(){var s=document.getElementById('nexus-ysp-css');if(!window.__nexusYspPure){if(s)s.remove();document.querySelectorAll('[data-nysp-pin]').forEach(function(el){el.style.cssText='';el.removeAttribute('data-nysp-pin')});return;}if(!s){s=document.createElement('style');s.id='nexus-ysp-css';s.textContent='html,body{background:#000!important;overflow:hidden!important;margin:0!important}.header,.ysp-header,[class*=header-wrap],[class*=Header],[class*=login-mask],[class*=yspLogin],[class*=RightList],[class*=right-list],[class*=footer],.footer{display:none!important}';(document.head||document.documentElement).appendChild(s);}var v=document.querySelector('video');if(v){if(v.paused)v.play().catch(function(){});var p=v.closest('.video-player,#player,[class*=player-box],[class*=videoBox],[class*=VideoBox],[class*=tv-player]')||v.parentElement;if(p&&!p.hasAttribute('data-nysp-pin')){p.setAttribute('data-nysp-pin','1');p.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;background:#000!important;margin:0!important;padding:0!important';}}}window.__setNexusYspPure=function(p){window.__nexusYspPure=!!p;sync()};setInterval(sync,700);sync();})();"
 
 class MainActivity : TauriActivity() {
-  private var officialDialog: Dialog? = null
   private var mainWebView: WebView? = null
+  private var embeddedOfficialWebView: WebView? = null
+  private var currentOfficialUrl: String = ""
+  private var officialPureMode: Boolean = true
   private var immersiveActive: Boolean = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,8 +93,13 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
-    runCatching { officialDialog?.dismiss() }
-    officialDialog = null
+    runCatching {
+      embeddedOfficialWebView?.let { wv ->
+        (wv.parent as? ViewGroup)?.removeView(wv)
+        wv.destroy()
+      }
+    }
+    embeddedOfficialWebView = null
     mainWebView = null
     super.onDestroy()
   }
@@ -101,6 +115,81 @@ class MainActivity : TauriActivity() {
 
   private fun applySafeOrientation(orientation: Int) {
     runCatching { requestedOrientation = orientation }
+  }
+
+  private fun ensureEmbeddedOfficialWebView(): WebView? {
+    embeddedOfficialWebView?.let { return it }
+    val root = findViewById<ViewGroup?>(android.R.id.content) ?: return null
+    val wv = WebView(this).apply {
+      setBackgroundColor(Color.BLACK)
+      visibility = View.GONE
+      settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        mediaPlaybackRequiresUserGesture = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        javaScriptCanOpenWindowsAutomatically = false
+        setSupportMultipleWindows(false)
+        userAgentString = YSP_DESKTOP_UA
+      }
+      runCatching {
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+      }
+      webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+          val scheme = request.url?.scheme?.lowercase() ?: return true
+          return scheme != "https" && scheme != "http"
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+          super.onPageStarted(view, url, favicon)
+          injectPureScript(view)
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+          super.onPageFinished(view, url)
+          injectPureScript(view)
+        }
+      }
+      webChromeClient = WebChromeClient()
+    }
+    root.addView(wv, FrameLayout.LayoutParams(1, 1))
+    embeddedOfficialWebView = wv
+    return wv
+  }
+
+  private fun injectPureScript(wv: WebView) {
+    val flag = if (officialPureMode) "true" else "false"
+    runCatching {
+      wv.evaluateJavascript("window.__nexusYspPure=$flag;$YSP_INIT_JS;window.__setNexusYspPure&&window.__setNexusYspPure($flag);", null)
+    }
+  }
+
+  private fun updateEmbeddedBounds(wv: WebView, x: Float, y: Float, width: Float, height: Float) {
+    if (width < 20f || height < 20f) {
+      wv.visibility = View.GONE
+      return
+    }
+    val d = resources.displayMetrics.density
+    val lp = (wv.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
+    val nx = (x * d).roundToInt().coerceAtLeast(0)
+    val ny = (y * d).roundToInt().coerceAtLeast(0)
+    val nw = (width * d).roundToInt().coerceAtLeast(1)
+    val nh = (height * d).roundToInt().coerceAtLeast(1)
+    if (lp.leftMargin != nx || lp.topMargin != ny || lp.width != nw || lp.height != nh) {
+      lp.leftMargin = nx
+      lp.topMargin = ny
+      lp.width = nw
+      lp.height = nh
+      wv.layoutParams = lp
+    }
+    if (wv.visibility != View.VISIBLE) wv.visibility = View.VISIBLE
   }
 
   inner class NexusAndroidBridge {
@@ -142,84 +231,53 @@ class MainActivity : TauriActivity() {
     }
 
     @JavascriptInterface
-    fun openOfficialLive(url: String, title: String) {
-      val trimmed = url.trim()
-      if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return
+    fun controlOfficialEmbed(
+      action: String,
+      url: String,
+      x: Float,
+      y: Float,
+      width: Float,
+      height: Float,
+      pureMode: Boolean
+    ) {
       runOnUiThread {
         runCatching {
-          officialDialog?.dismiss()
-          var dialogLandscape = false
-          val dialog = Dialog(this@MainActivity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-          val root = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B0D12"))
+          officialPureMode = pureMode
+          if (action == "close") {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            embeddedOfficialWebView?.let { wv ->
+              wv.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(e){}})", null)
+              wv.visibility = View.GONE
+            }
+            return@runCatching
           }
-          val bar = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 20, 32, 20)
-            setBackgroundColor(Color.parseColor("#12151E"))
-            addView(TextView(this@MainActivity).apply {
-              text = title
-              setTextColor(Color.WHITE)
-              textSize = 14f
-              layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(TextView(this@MainActivity).apply {
-              text = "⟳ 横/竖屏"
-              setTextColor(Color.parseColor("#38BDF8"))
-              textSize = 13f
-              setPadding(20, 10, 20, 10)
-              setOnClickListener {
-                dialogLandscape = !dialogLandscape
-                applySafeOrientation(
-                  if (dialogLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                  else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                )
+          val wv = ensureEmbeddedOfficialWebView() ?: return@runCatching
+          when (action) {
+            "pure" -> injectPureScript(wv)
+            "reload" -> wv.reload()
+            "bounds" -> updateEmbeddedBounds(wv, x, y, width, height)
+            else -> {
+              val trimmed = url.trim()
+              if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                updateEmbeddedBounds(wv, x, y, width, height)
+                if (currentOfficialUrl != trimmed) {
+                  currentOfficialUrl = trimmed
+                  wv.loadUrl(trimmed)
+                } else {
+                  wv.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){if(v.paused)v.play().catch(function(){})})", null)
+                  injectPureScript(wv)
+                }
               }
-            })
-            addView(TextView(this@MainActivity).apply {
-              text = "✕ 关闭"
-              setTextColor(Color.parseColor("#60A5FA"))
-              textSize = 14f
-              setPadding(20, 10, 20, 10)
-              setOnClickListener { dialog.dismiss() }
-            })
-          }
-          val liveWebView = WebView(this@MainActivity).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            setBackgroundColor(Color.BLACK)
-            settings.apply {
-              javaScriptEnabled = true
-              domStorageEnabled = true
-              allowFileAccess = false
-              allowContentAccess = false
-              mediaPlaybackRequiresUserGesture = false
-              mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-              useWideViewPort = true
-              loadWithOverviewMode = true
-              userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
             }
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            loadUrl(trimmed)
           }
-          root.addView(bar)
-          root.addView(liveWebView)
-          dialog.setContentView(root)
-          window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          dialog.setOnDismissListener {
-            runCatching {
-              window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-              applySafeOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
-              liveWebView.destroy()
-            }
-            if (officialDialog === dialog) officialDialog = null
-          }
-          officialDialog = dialog
-          dialog.show()
         }
       }
+    }
+
+    @JavascriptInterface
+    fun openOfficialLive(url: String, title: String) {
+      controlOfficialEmbed("mount", url, 0f, 56f, 360f, 220f, true)
     }
   }
 }

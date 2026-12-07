@@ -1,10 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Activity, Clock, Database, Download, ExternalLink, Film, Flame, Globe, Lock, Maximize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Sparkles, Star, Tv, Upload } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Clock, Database, Download, Eye, Film, Flame, Globe, Lock, Maximize2, Minimize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Smartphone, Sparkles, Star, Tv, Upload } from 'lucide-react';
 import { isValidPinFormat, LIMITS } from '../contracts';
 import { OFFICIAL_LIVE_CATALOG, officialLiveUrl, type OfficialLiveChannel } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute, type MergedChannel } from '../types/iptv';
-import { openOfficialWebviewNative } from '../utils/tauriBridge';
+import { controlOfficialEmbedUnified, isNativeEmbedCapable, setDeviceOrientation, setImmersiveMode } from '../utils/tauriBridge';
 
 export const DashboardPage: React.FC = () => {
   const { favorites, history, probing, probeProgress, getMergedChannels, getEnabledChannels, getCurrentProgram, playChannel, runHealthProbe, setActiveTab } = useAppStore();
@@ -39,16 +39,10 @@ export const DashboardPage: React.FC = () => {
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: '聚合频道数', val: merged.length, sub: '自动归并同名台', icon: Tv, color: 'text-blue-400' },
-          { label: '总备用线路', val: enabledRoutes.length, sub: '单台最高 20 路切换', icon: Sparkles, color: 'text-cyan-400' },
-          { label: '收藏置顶', val: favorites.length, sub: '优先排布展示', icon: Star, color: 'text-amber-400' },
-          { label: '健康在线源', val: healthyCount, sub: '2-Hop 媒体段核验', icon: Activity, color: 'text-emerald-400' },
+          { label: '聚合频道数', val: merged.length, sub: '自动归并同名台', icon: Tv, color: 'text-blue-400' }, { label: '总备用线路', val: enabledRoutes.length, sub: '单台最高 20 路切换', icon: Sparkles, color: 'text-cyan-400' },
+          { label: '收藏置顶', val: favorites.length, sub: '优先排布展示', icon: Star, color: 'text-amber-400' }, { label: '健康在线源', val: healthyCount, sub: '2-Hop 媒体段核验', icon: Activity, color: 'text-emerald-400' },
         ].map(({ label, val, sub, icon: Icon, color }) => (
-          <div key={label} className="glass-panel rounded-2xl p-4">
-            <div className="flex items-center justify-between"><span className="text-xs text-[var(--text-secondary)]">{label}</span><Icon className={`h-4 w-4 ${color}`} /></div>
-            <div className="mt-2 text-2xl font-extrabold tabular-nums">{val}</div>
-            <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{sub}</div>
-          </div>
+          <div key={label} className="glass-panel rounded-2xl p-4"><div className="flex items-center justify-between"><span className="text-xs text-[var(--text-secondary)]">{label}</span><Icon className={`h-4 w-4 ${color}`} /></div><div className="mt-2 text-2xl font-extrabold tabular-nums">{val}</div><div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{sub}</div></div>
         ))}
       </div>
       <section className="space-y-3">
@@ -148,62 +142,70 @@ export const VodPage: React.FC = () => {
 
 const OFFICIAL_CATS: Array<'全部' | OfficialLiveChannel['category']> = ['全部', '央视', 'CGTN', '卫视', '其他'];
 export const OfficialLivePage: React.FC = () => {
+  const { officialPid, officialFullscreen, commandPaletteOpen, pinLocked, openOfficialChannel, setOfficialFullscreen } = useAppStore();
   const [category, setCategory] = useState<'全部' | OfficialLiveChannel['category']>('央视');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<OfficialLiveChannel>(OFFICIAL_LIVE_CATALOG[0]);
-  const [reloadTick, setReloadTick] = useState(0);
-
-  const isAndroidNative = typeof window !== 'undefined' && Boolean(window.NexusAndroid);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return OFFICIAL_LIVE_CATALOG.filter((c) => (category === '全部' || c.category === category) && (!q || c.label.toLowerCase().includes(q)));
-  }, [category, query]);
-
+  const [pureMode, setPureMode] = useState(true);
+  const [rotated, setRotated] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const nativeCapable = isNativeEmbedCapable();
+  const selected = useMemo(() => OFFICIAL_LIVE_CATALOG.find((c) => c.pid === officialPid) ?? OFFICIAL_LIVE_CATALOG[0], [officialPid]);
   const targetUrl = officialLiveUrl(selected.pid);
-  const openNative = (ch: OfficialLiveChannel) => {
-    const u = officialLiveUrl(ch.pid);
-    if (window.NexusAndroid) window.NexusAndroid.openOfficialLive(u, ch.label);
-    else void openOfficialWebviewNative(u, ch.label);
-  };
+  const filtered = useMemo(() => { const q = query.trim().toLowerCase(); return OFFICIAL_LIVE_CATALOG.filter((c) => (category === '全部' || c.category === category) && (!q || c.label.toLowerCase().includes(q))); }, [category, query]);
+
+  useEffect(() => {
+    if (!nativeCapable) return;
+    const syncBounds = (act: 'mount' | 'bounds') => {
+      const el = stageRef.current;
+      if (!el || commandPaletteOpen || pinLocked) { void controlOfficialEmbedUnified({ action: 'bounds', width: 0, height: 0, pureMode }); return; }
+      const r = el.getBoundingClientRect();
+      const top = Math.max(r.top, officialFullscreen ? 40 : 48);
+      void controlOfficialEmbedUnified({ action: act, url: targetUrl, x: r.left, y: top, width: r.width, height: Math.max(0, r.bottom - top), pureMode });
+    };
+    syncBounds('mount');
+    const t1 = window.setTimeout(() => syncBounds('bounds'), 120);
+    const ro = typeof ResizeObserver !== 'undefined' && stageRef.current ? new ResizeObserver(() => syncBounds('bounds')) : null;
+    if (ro && stageRef.current) ro.observe(stageRef.current);
+    const onLayout = () => syncBounds('bounds');
+    window.addEventListener('resize', onLayout); window.addEventListener('scroll', onLayout, true);
+    return () => { window.clearTimeout(t1); ro?.disconnect(); window.removeEventListener('resize', onLayout); window.removeEventListener('scroll', onLayout, true); };
+  }, [nativeCapable, targetUrl, officialFullscreen, commandPaletteOpen, pinLocked, pureMode]);
+
+  useEffect(() => { setImmersiveMode(officialFullscreen); if (!officialFullscreen && !rotated) setDeviceOrientation('auto'); }, [officialFullscreen, rotated]);
+  useEffect(() => () => { void controlOfficialEmbedUnified({ action: 'close' }); setImmersiveMode(false); setDeviceOrientation('auto'); }, []);
+
+  const togglePure = () => { const next = !pureMode; setPureMode(next); void controlOfficialEmbedUnified({ action: 'pure', pureMode: next }); };
+  const toggleFull = () => { const next = !officialFullscreen; setOfficialFullscreen(next); if (next) setDeviceOrientation('landscape'); };
+  const toggleRotate = () => { const next = !rotated; setRotated(next); setDeviceOrientation(next ? 'landscape' : 'auto'); };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
-      <div className="grid gap-4 md:grid-cols-[1.15fr_1fr] landscape:sm:grid-cols-[1.1fr_1fr]">
-        <div className="glass-panel overflow-hidden rounded-3xl p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /><h2 className="text-sm font-bold sm:text-base">{selected.label}</h2><span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400">{selected.category} · 官方直连</span></div>
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => setReloadTick((k) => k + 1)} className="rounded-xl bg-[var(--bg-elevated)] p-2 hover:bg-[var(--bg-hover)]"><RefreshCw className="h-3.5 w-3.5" /></button>
-              <button onClick={() => openNative(selected)} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"><Maximize2 className="h-3.5 w-3.5" /> 原生全屏播放</button>
-              <a href={targetUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"><ExternalLink className="h-3.5 w-3.5" /> 直开官网</a>
+    <div className="mx-auto max-w-7xl space-y-3 sm:space-y-4">
+      <div className="grid gap-3 md:grid-cols-[1.2fr_1fr] landscape:sm:grid-cols-[1.15fr_1fr]">
+        <div className={officialFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-black text-white' : 'glass-panel sticky top-12 z-20 overflow-hidden rounded-3xl p-3 sm:p-4 md:static'}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${officialFullscreen ? 'h-10 shrink-0 bg-[#0B0D12]/95 px-3' : 'mb-2.5'}`}>
+            <div className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /><h2 className="truncate text-xs font-bold sm:text-sm">{selected.label}</h2><span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">客户端内直连</span></div>
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              <button onClick={togglePure} className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium ${pureMode ? 'bg-cyan-500/15 text-cyan-400' : 'bg-amber-500/20 text-amber-300'}`}><Eye className="h-3 w-3" /> {pureMode ? '纯净画面' : '原版/登录'}</button>
+              <button onClick={() => void controlOfficialEmbedUnified({ action: 'reload', pureMode })} className="rounded-xl bg-[var(--bg-elevated)] p-1.5 hover:bg-[var(--bg-hover)]" title="重新加载"><RefreshCw className="h-3.5 w-3.5" /></button>
+              <button onClick={toggleRotate} className="rounded-xl bg-[var(--bg-elevated)] p-1.5 md:hidden" title="横竖屏切换"><Smartphone className="h-3.5 w-3.5" /></button>
+              <button onClick={toggleFull} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-500">{officialFullscreen ? <><Minimize2 className="h-3 w-3" /> 退出全屏</> : <><Maximize2 className="h-3 w-3" /> 全屏</>}</button>
             </div>
           </div>
-          {isAndroidNative ? (
-            <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-2xl bg-slate-950 p-6 text-center text-white">
-              <Radio className="h-10 w-10 text-blue-400" /><p className="text-xs text-slate-300">Android 端采用原生独立内核直连央视频高清源，点击下方按钮立即全屏起播</p>
-              <button onClick={() => openNative(selected)} className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg"><Play className="h-4 w-4" fill="currentColor" /> 启动 {selected.label} 官方直播</button>
-            </div>
-          ) : (
-            <div className="aspect-video overflow-hidden rounded-2xl bg-black"><iframe key={`${selected.pid}-${reloadTick}`} src={targetUrl} title={selected.label} allow="autoplay; fullscreen; encrypted-media" className="h-full w-full border-0" /></div>
-          )}
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> 如受 X-Frame-Options 拦截，点击「原生全屏播放」即可无限制观看</span>
-            <span className="shrink-0 tabular-nums">PID: {selected.pid}</span>
+          <div ref={stageRef} className={officialFullscreen ? 'relative flex-1 bg-black' : 'relative aspect-video overflow-hidden rounded-2xl bg-black'}>
+            {nativeCapable ? <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">正在客户端内直连央视频 {selected.label} 高清流...</div> : <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-slate-300"><Radio className="h-7 w-7 text-blue-400" /><span>请在 NexusTV 客户端内直接观看央视频</span></div>}
           </div>
+          {!officialFullscreen && <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]"><span className="inline-flex items-center gap-1 truncate"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> 内嵌独立内核直连，扫码登录解锁 4K/8K 可点上方「纯净画面」切换</span><span className="shrink-0 tabular-nums">PID: {selected.pid}</span></div>}
         </div>
-        <div className="glass-panel flex flex-col gap-3 rounded-3xl p-4">
-          <div className="flex flex-wrap gap-1.5">{OFFICIAL_CATS.map((cat) => <button key={cat} onClick={() => setCategory(cat)} className={UI.pill(category === cat)}>{cat}</button>)}</div>
-          <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索央视 / 卫视 / CGTN..." className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 pr-3 pl-9 text-xs focus:border-blue-500 focus:outline-none" /></div>
+        <div className="glass-panel flex flex-col gap-2.5 rounded-3xl p-3 sm:p-4">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto">{OFFICIAL_CATS.map((cat) => <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 ${UI.pill(category === cat)}`}>{cat}</button>)}</div>
+          <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索央视 / 卫视 / CGTN..." className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 pr-3 pl-8 text-xs focus:border-blue-500 focus:outline-none" /></div>
           <div className="max-h-[52vh] space-y-1.5 overflow-y-auto pr-1">
             {filtered.map((ch) => {
               const active = ch.pid === selected.pid;
               return (
-                <button key={ch.pid} onClick={() => { setSelected(ch); if (isAndroidNative) openNative(ch); }} className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition ${active ? 'border-blue-500/60 bg-blue-600/15' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/30'}`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${active ? 'bg-blue-600 text-white' : 'bg-[var(--bg-surface)] text-blue-400'}`}><Radio className="h-4 w-4" /></div>
-                    <div><div className="text-xs font-bold sm:text-sm">{ch.label}</div><div className="text-[11px] text-[var(--text-muted)]">{ch.category} · {active ? '正在播放' : '点击直接播放'}</div></div>
-                  </div>
-                  <Play className={`h-4 w-4 ${active ? 'text-blue-400' : 'text-[var(--text-muted)]'}`} />
+                <button key={ch.pid} tabIndex={0} data-dpad-item onClick={() => openOfficialChannel(ch.pid, officialFullscreen)} className={`flex w-full items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${active ? 'border-blue-500/60 bg-blue-600/15' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/30'}`}>
+                  <div className="flex min-w-0 items-center gap-2.5"><div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-blue-600 text-white' : 'bg-[var(--bg-surface)] text-blue-400'}`}><Radio className="h-4 w-4" /></div><div className="min-w-0"><div className="truncate text-xs font-bold sm:text-sm">{ch.label}</div><div className="text-[11px] text-[var(--text-muted)]">{ch.category} · {active ? '客户端内播放中' : '点击客户端内直连'}</div></div></div>
+                  <Play className={`h-4 w-4 shrink-0 ${active ? 'text-blue-400' : 'text-[var(--text-muted)]'}`} />
                 </button>
               );
             })}

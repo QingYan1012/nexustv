@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Grid, History, Layers, List, Play, RefreshCw, Search, Star } from 'lucide-react';
+import { Eye, EyeOff, Grid, History, Layers, List, Play, Radio, RefreshCw, Search, Star } from 'lucide-react';
 import { Modal } from '../components/Overlays';
 import { VideoSurface } from '../components/VideoSurface';
 import { VirtualList } from '../components/VirtualList';
+import { findOfficialChannel } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type MergedChannel } from '../types/iptv';
 import { formatTimeHM } from '../utils/epgParser';
@@ -10,7 +11,7 @@ import { formatTimeHM } from '../utils/epgParser';
 export const LiveTvPage: React.FC = () => {
   const {
     favorites, hiddenGroups, liveViewMode, tvMode, playerSettings, globalHeaders, activeChannelKey, activeRoute, activePlayUrl,
-    getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab,
+    getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel,
   } = useAppStore();
 
   const [selectedGroup, setSelectedGroup] = useState('ALL');
@@ -58,20 +59,24 @@ export const LiveTvPage: React.FC = () => {
   const canPreviewVideo = isSplitPane && playerSettings.enableLiveCardPreview && !activePlayUrl && Boolean(previewChannel);
   const listHeightClass = isSplitPane ? 'h-[calc(100dvh-10.5rem)]' : 'h-[calc(100dvh-13rem)]';
 
-  const renderRouteButtons = (target: MergedChannel) => (
-    <div className="max-h-32 overflow-y-auto pr-0.5">
-      <div className="flex flex-wrap gap-1.5">
-        {target.routes.map((r, i) => {
-          const isCur = activeChannelKey === target.key && activeRoute?.id === r.id;
-          return (
-            <button key={r.id} onClick={() => { if (activeChannelKey === target.key) switchRoute(target.key, r); else playChannel(target, r); setSheetChannel(null); }} className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${isCur ? 'border-blue-500 bg-blue-600 text-white' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/50'}`}>
-              源{i + 1}{r.quality ? `·${r.quality}` : ''}{r.latencyMs ? `·${r.latencyMs}ms` : ''}
-            </button>
-          );
-        })}
+  const renderRouteButtons = (target: MergedChannel) => {
+    const off = findOfficialChannel(target.displayName);
+    return (
+      <div className="max-h-32 overflow-y-auto pr-0.5">
+        <div className="flex flex-wrap gap-1.5">
+          {off && <button onClick={() => { setSheetChannel(null); openOfficialChannel(off.pid); }} className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/25"><Radio className="h-3 w-3" /> 央视频直连</button>}
+          {target.routes.map((r, i) => {
+            const isCur = activeChannelKey === target.key && activeRoute?.id === r.id;
+            return (
+              <button key={r.id} onClick={() => { if (activeChannelKey === target.key) switchRoute(target.key, r); else playChannel(target, r); setSheetChannel(null); }} className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${isCur ? 'border-blue-500 bg-blue-600 text-white' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/50'}`}>
+                源{i + 1}{r.quality ? `·${r.quality}` : ''}{r.latencyMs ? `·${r.latencyMs}ms` : ''}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-2.5 sm:space-y-3">
@@ -156,7 +161,7 @@ export const LiveTvPage: React.FC = () => {
               <div className="min-w-0"><h3 className="truncate text-sm font-bold">{previewChannel.displayName}</h3><p className="text-[11px] text-[var(--text-muted)]">{previewChannel.group} · 聚合 {previewChannel.routes.length} 条源 (上限 20 路)</p></div>
               {previewChannel.routes.length > 1 && <button onClick={() => playChannel(previewChannel, previewChannel.routes[1])} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-400 hover:bg-cyan-500/25"><RefreshCw className="h-3 w-3" /> 备源起播</button>}
             </div>
-            {previewChannel.routes.length > 1 && renderRouteButtons(previewChannel)}
+            {(previewChannel.routes.length > 1 || Boolean(findOfficialChannel(previewChannel.displayName))) && renderRouteButtons(previewChannel)}
             <div className="flex-1 border-t border-[var(--border-subtle)] pt-2">
               <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)]">节目单与时移回看</div>
               <div className="space-y-1">

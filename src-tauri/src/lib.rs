@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Url};
 #[cfg(not(target_os = "android"))]
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tokio::sync::Semaphore;
 
 static HTTP_POOL: OnceLock<reqwest::Client> = OnceLock::new();
@@ -175,19 +175,40 @@ fn stop_script_service(state: tauri::State<'_, ScriptProcessState>, id: String) 
     Ok(())
 }
 
+#[cfg(not(target_os = "android"))]
+const YSP_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0";
+#[cfg(not(target_os = "android"))]
+const YSP_INIT_JS: &str = r#"(function(){if(window.__nexusYspInit)return;window.__nexusYspInit=true;window.__nexusYspPure=true;function sync(){var s=document.getElementById('nexus-ysp-css');if(!window.__nexusYspPure){if(s)s.remove();document.querySelectorAll('[data-nysp-pin]').forEach(function(el){el.style.cssText='';el.removeAttribute('data-nysp-pin')});return;}if(!s){s=document.createElement('style');s.id='nexus-ysp-css';s.textContent='html,body{background:#000!important;overflow:hidden!important;margin:0!important}.header,.ysp-header,[class*=header-wrap],[class*=Header],[class*=login-mask],[class*=yspLogin],[class*=RightList],[class*=right-list],[class*=footer],.footer{display:none!important}';(document.head||document.documentElement).appendChild(s);}var v=document.querySelector('video');if(v){if(v.paused)v.play().catch(function(){});var p=v.closest('.video-player,#player,[class*=player-box],[class*=videoBox],[class*=VideoBox],[class*=tv-player]')||v.parentElement;if(p&&!p.hasAttribute('data-nysp-pin')){p.setAttribute('data-nysp-pin','1');p.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;background:#000!important;margin:0!important;padding:0!important';}}}window.__setNexusYspPure=function(p){window.__nexusYspPure=!!p;sync()};setInterval(sync,700);document.addEventListener('DOMContentLoaded',sync);})();"#;
+
 #[tauri::command]
-async fn open_official_webview(#[allow(unused_variables)] app: AppHandle, #[allow(unused_variables)] url: String, #[allow(unused_variables)] title: String) -> Result<(), String> {
+async fn control_official_embed(#[allow(unused_variables)] app: AppHandle, #[allow(unused_variables)] action: String, #[allow(unused_variables)] url: Option<String>, #[allow(unused_variables)] x: Option<f64>, #[allow(unused_variables)] y: Option<f64>, #[allow(unused_variables)] width: Option<f64>, #[allow(unused_variables)] height: Option<f64>, #[allow(unused_variables)] pure_mode: Option<bool>) -> Result<(), String> {
     #[cfg(not(target_os = "android"))]
     {
-        let parsed: Url = url.parse().map_err(|e| format!("无效地址: {}", e))?;
-        if parsed.scheme() != "https" && parsed.scheme() != "http" { return Err("仅支持 HTTP/HTTPS".into()); }
-        if let Some(w) = app.get_webview_window("official-live") {
-            let _ = w.navigate(parsed);
-            let _ = w.set_title(&title);
-            let _ = w.set_focus();
-            return Ok(());
+        let (lx, ly, lw, lh, pure) = (x.unwrap_or(0.0), y.unwrap_or(0.0), width.unwrap_or(0.0), height.unwrap_or(0.0), pure_mode.unwrap_or(true));
+        if let Some(wv) = app.get_webview("ysp-embed") {
+            match action.as_str() {
+                "close" => { let _ = wv.eval("document.querySelectorAll('video').forEach(v=>{try{v.pause()}catch(e){}})"); let _ = wv.hide(); return Ok(()); }
+                "pure" => { let _ = wv.eval(format!("window.__setNexusYspPure&&window.__setNexusYspPure({})", pure)); return Ok(()); }
+                "reload" => { let _ = wv.reload(); return Ok(()); }
+                "bounds" => { if lw >= 20.0 && lh >= 20.0 { let _ = wv.set_position(LogicalPosition::new(lx, ly)); let _ = wv.set_size(LogicalSize::new(lw, lh)); let _ = wv.show(); } else { let _ = wv.hide(); } return Ok(()); }
+                _ => {
+                    let parsed: Url = url.unwrap_or_default().parse().map_err(|e| format!("无效地址: {}", e))?;
+                    if parsed.scheme() != "https" && parsed.scheme() != "http" { return Err("仅支持 HTTP/HTTPS".into()); }
+                    if lw >= 20.0 && lh >= 20.0 { let _ = wv.set_position(LogicalPosition::new(lx, ly)); let _ = wv.set_size(LogicalSize::new(lw, lh)); let _ = wv.show(); }
+                    if wv.url().ok().as_ref() != Some(&parsed) { let _ = wv.navigate(parsed); }
+                    let _ = wv.eval(format!("window.__setNexusYspPure&&window.__setNexusYspPure({})", pure));
+                    return Ok(());
+                }
+            }
         }
-        WebviewWindowBuilder::new(&app, "official-live", WebviewUrl::External(parsed)).title(title).inner_size(1180.0, 720.0).build().map_err(|e| e.to_string())?;
+        if matches!(action.as_str(), "close" | "pure" | "reload" | "bounds") { return Ok(()); }
+        let parsed: Url = url.unwrap_or_default().parse().map_err(|e| format!("无效地址: {}", e))?;
+        if parsed.scheme() != "https" && parsed.scheme() != "http" { return Err("仅支持 HTTP/HTTPS".into()); }
+        let main_win = app.get_window("main").ok_or_else(|| "主窗口未就绪".to_string())?;
+        let builder = WebviewBuilder::new("ysp-embed", WebviewUrl::External(parsed)).user_agent(YSP_UA).initialization_script(YSP_INIT_JS).on_navigation(|u| matches!(u.scheme(), "https" | "http" | "about"));
+        let wv = main_win.add_child(builder, LogicalPosition::new(lx, ly), LogicalSize::new(lw.max(100.0), lh.max(100.0))).map_err(|e| e.to_string())?;
+        if lw < 20.0 || lh < 20.0 { let _ = wv.hide(); }
+        let _ = wv.eval(format!("window.__setNexusYspPure&&window.__setNexusYspPure({})", pure));
     }
     Ok(())
 }
@@ -196,7 +217,7 @@ async fn open_official_webview(#[allow(unused_variables)] app: AppHandle, #[allo
 pub fn run() {
     tauri::Builder::default()
         .manage(ScriptProcessState::default())
-        .invoke_handler(tauri::generate_handler![probe_url_native, probe_urls_batch_native, fetch_url_native, launch_mpv_player, discover_dlna_devices, cast_dlna_stream, start_script_service, stop_script_service, open_official_webview])
+        .invoke_handler(tauri::generate_handler![probe_url_native, probe_urls_batch_native, fetch_url_native, launch_mpv_player, discover_dlna_devices, cast_dlna_stream, start_script_service, stop_script_service, control_official_embed])
         .run(tauri::generate_context!())
         .expect("error while running NexusTV");
 }

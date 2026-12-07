@@ -390,3 +390,15 @@ test('EPG Repo Discovery & Multi-Source Program Deduplication Gate', async () =>
   assert.equal(merged.length, 1);
   assert.equal(merged[0].description, '高清直播描述');
 });
+
+test('Yangshipin Official In-Client Channel Mapping Gate', async () => {
+  const { findOfficialChannel, officialLiveUrl, OFFICIAL_LIVE_CATALOG } = await import('../../data/officialLive.ts');
+  assert.equal(OFFICIAL_LIVE_CATALOG.length, 59);
+  assert.equal(findOfficialChannel('CCTV-1 综合')?.pid, '600001859');
+  assert.equal(findOfficialChannel('CCTV1')?.pid, '600001859');
+  assert.equal(findOfficialChannel('CCTV-5+ 体育赛事')?.pid, '600001817');
+  assert.equal(findOfficialChannel('CCTV-4K 超高清')?.pid, '600002264');
+  assert.equal(findOfficialChannel('湖南卫视 HD')?.pid, '600002475');
+  assert.equal(findOfficialChannel('东南卫视')?.pid, '600002484');
+  assert.equal(officialLiveUrl('600001859'), 'https://www.yangshipin.cn/tv/home?pid=600001859');
+});

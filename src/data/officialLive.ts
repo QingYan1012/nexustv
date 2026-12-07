@@ -1,8 +1,4 @@
-export interface OfficialLiveChannel {
-  label: string;
-  pid: string;
-  category: '央视' | 'CGTN' | '卫视' | '其他';
-}
+export interface OfficialLiveChannel { label: string; pid: string; category: '央视' | 'CGTN' | '卫视' | '其他'; }
 
 const RAW_OFFICIAL: Record<OfficialLiveChannel['category'], string> = {
   央视: 'CCTV-1 综合:600001859|CCTV-2 财经:600001800|CCTV-3 综艺:600001801|CCTV-4 中文国际（亚洲）:600001814|CCTV-5 体育:600001818|CCTV-5+ 体育赛事:600001817|CCTV-6 电影:600108442|CCTV-7 国防军事:600004092|CCTV-8 电视剧:600001803|CCTV-9 纪录:600004078|CCTV-10 科教:600001805|CCTV-11 戏曲:600001806|CCTV-12 社会与法:600001807|CCTV-13 新闻:600001811|CCTV-14 少儿:600001809|CCTV-15 音乐:600001815|CCTV-16 奥林匹克:600098637|CCTV-17 农业农村:600001810|CCTV-4K 超高清:600002264|CCTV-8K 超高清:600156816',
@@ -11,14 +7,10 @@ const RAW_OFFICIAL: Record<OfficialLiveChannel['category'], string> = {
   其他: '中国教育电视台1频道:600171827',
 };
 
-export const OFFICIAL_LIVE_CATALOG: OfficialLiveChannel[] = (
-  Object.entries(RAW_OFFICIAL) as Array<[OfficialLiveChannel['category'], string]>
-).flatMap(([category, row]) =>
-  row.split('|').map((item) => {
-    const [label, pid] = item.split(':');
-    return { label, pid, category };
-  }),
-);
+export const OFFICIAL_LIVE_CATALOG: OfficialLiveChannel[] = (Object.entries(RAW_OFFICIAL) as Array<[OfficialLiveChannel['category'], string]>)
+  .flatMap(([category, row]) => row.split('|').map((item) => { const [label, pid] = item.split(':'); return { label, pid, category }; }));
 
-export const officialLiveUrl = (pid: string): string =>
-  `https://www.yangshipin.cn/tv/home?pid=${encodeURIComponent(pid)}`;
+const normOfficialKey = (s: string): string => s.toUpperCase().replace(/\s+/g, '').replace(/^CCTV-(\d+\+?|[48]K).*$/, 'CCTV$1').replace(/^CCTV(\d+\+?|[48]K).*$/, 'CCTV$1').replace(/卫视.*$/, '卫视').replace(/^东南卫视$/, '福建东南卫视');
+const OFFICIAL_BY_KEY = new Map(OFFICIAL_LIVE_CATALOG.map((c) => [normOfficialKey(c.label), c]));
+export const findOfficialChannel = (name: string): OfficialLiveChannel | undefined => OFFICIAL_BY_KEY.get(normOfficialKey(name));
+export const officialLiveUrl = (pid: string): string => `https://www.yangshipin.cn/tv/home?pid=${encodeURIComponent(pid)}`;
