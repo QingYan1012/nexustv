@@ -18,12 +18,17 @@ android {
     compileSdk = 36
     namespace = "app.nexustv.player"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "app.nexustv.player"
         minSdk = 24
         targetSdk = 36
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "2").toInt()
+        versionName = tauriProperties.getProperty("tauri.android.versionName", "0.3.1")
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,10 +44,11 @@ android {
             }
         }
         getByName("release") {
-            optimization {
-               enable = true
-            }
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
                 *fileTree(".") {
                   include("**/*.pro")
                   exclude("build/**")
