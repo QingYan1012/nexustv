@@ -10,46 +10,49 @@ use tauri::{AppHandle, Url};
 #[cfg(not(target_os = "android"))]
 use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tokio::sync::Semaphore;
+#[cfg(windows)]
+use std::{fs::OpenOptions, os::windows::fs::OpenOptionsExt, path::PathBuf};
+
+#[cfg(windows)]
+static WV_DIR: OnceLock<PathBuf> = OnceLock::new();
+#[cfg(windows)]
+fn acquire_wv_dir(base: PathBuf) -> PathBuf {
+    let prefix = if cfg!(debug_assertions) { "wv2-dev" } else { "wv2-prod" };
+    for idx in 0..8 {
+        let dir = base.join(if idx == 0 { prefix.to_string() } else { format!("{}-{}", prefix, idx) });
+        if std::fs::create_dir_all(&dir).is_ok() {
+            if let Ok(f) = OpenOptions::new().create(true).write(true).share_mode(0).open(dir.join(".instance.lock")) { Box::leak(Box::new(f)); return dir; }
+        }
+    }
+    base.join(format!("{}-{}", prefix, std::process::id()))
+}
 
 static HTTP_POOL: OnceLock<reqwest::Client> = OnceLock::new();
-
 fn client() -> &'static reqwest::Client {
-    HTTP_POOL.get_or_init(|| {
-        reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.3.0").build().expect("http pool")
-    })
+    HTTP_POOL.get_or_init(|| reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.3.0").build().expect("http pool"))
 }
 
 #[derive(Default)]
 struct ScriptProcessState(Mutex<HashMap<String, Child>>);
-
 impl Drop for ScriptProcessState {
     fn drop(&mut self) {
-        if let Ok(mut map) = self.0.lock() {
-            for (_, mut c) in map.drain() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
-        }
+        if let Ok(mut map) = self.0.lock() { for (_, mut c) in map.drain() { let _ = c.kill(); let _ = c.wait(); } }
     }
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct DlnaDeviceInfo { pub id: String, pub location: String, pub friendly_name: String, pub host: String, pub control_url: String }
-
 #[derive(Serialize, Deserialize, Clone)]
 pub struct ProbeResult { pub ok: bool, pub status: u16, pub latency_ms: u64 }
 
-fn escape_xml(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
-}
+fn escape_xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;") }
 
 async fn probe_one(url: String, ua: String) -> ProbeResult {
     let t0 = Instant::now();
     let Ok(resp) = client().get(&url).header("User-Agent", &ua).header("Range", "bytes=0-8191").timeout(Duration::from_millis(3200)).send().await else {
         return ProbeResult { ok: false, status: 0, latency_ms: t0.elapsed().as_millis() as u64 };
     };
-    let status = resp.status().as_u16();
-    let final_url = resp.url().clone();
+    let (status, final_url) = (resp.status().as_u16(), resp.url().clone());
     let mut ok = resp.status().is_success() || status == 206;
     if ok && url.to_ascii_lowercase().contains(".m3u8") {
         if let Ok(bytes) = resp.bytes().await {
@@ -60,29 +63,18 @@ async fn probe_one(url: String, ua: String) -> ProbeResult {
                     ok = client().get(hop2).header("User-Agent", &ua).header("Range", "bytes=0-2047").timeout(Duration::from_millis(2200)).send().await.map(|r| r.status().is_success() || r.status().as_u16() == 206).unwrap_or(false);
                 }
             }
-        } else {
-            ok = false;
-        }
+        } else { ok = false; }
     }
     ProbeResult { ok, status, latency_ms: t0.elapsed().as_millis() as u64 }
 }
 
 #[tauri::command]
-async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> {
-    Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.3.0".into())).await)
-}
+async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> { Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.3.0".into())).await) }
 
 #[tauri::command]
 async fn probe_urls_batch_native(urls: Vec<String>, ua: Option<String>, concurrency: Option<usize>) -> Result<Vec<ProbeResult>, String> {
-    let ua_str = ua.unwrap_or_else(|| "NexusTV/0.3.0".into());
-    let sem = Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128)));
-    let tasks: Vec<_> = urls.into_iter().map(|u| {
-        let (s, ua_c) = (sem.clone(), ua_str.clone());
-        tokio::spawn(async move {
-            let _p = s.acquire().await;
-            probe_one(u, ua_c).await
-        })
-    }).collect();
+    let (ua_str, sem) = (ua.unwrap_or_else(|| "NexusTV/0.3.0".into()), Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128))));
+    let tasks: Vec<_> = urls.into_iter().map(|u| { let (s, ua_c) = (sem.clone(), ua_str.clone()); tokio::spawn(async move { let _p = s.acquire().await; probe_one(u, ua_c).await }) }).collect();
     let mut out = Vec::with_capacity(tasks.len());
     for t in tasks { out.push(t.await.unwrap_or(ProbeResult { ok: false, status: 0, latency_ms: 3200 })); }
     Ok(out)
@@ -139,9 +131,7 @@ async fn discover_dlna_devices() -> Result<Vec<DlnaDeviceInfo>, String> {
         if let Ok(r) = client().get(&loc).timeout(Duration::from_millis(1500)).send().await {
             if let Ok(xml) = r.text().await {
                 if let Some(n) = xml_tag(&xml, "friendlyName") { friendly_name = n; }
-                if let Some(u) = xml.find("AVTransport:").and_then(|idx| xml_tag(&xml[idx..], "controlURL")).and_then(|rel| Url::parse(&loc).ok()?.join(&rel).ok()) {
-                    control_url = u.to_string();
-                }
+                if let Some(u) = xml.find("AVTransport:").and_then(|idx| xml_tag(&xml[idx..], "controlURL")).and_then(|rel| Url::parse(&loc).ok()?.join(&rel).ok()) { control_url = u.to_string(); }
             }
         }
         devs.push(DlnaDeviceInfo { id: loc.clone(), location: loc, friendly_name, host, control_url });
@@ -168,10 +158,7 @@ fn start_script_service(state: tauri::State<'_, ScriptProcessState>, id: String,
 
 #[tauri::command]
 fn stop_script_service(state: tauri::State<'_, ScriptProcessState>, id: String) -> Result<(), String> {
-    if let Some(mut c) = state.0.lock().map_err(|e| e.to_string())?.remove(&id) {
-        let _ = c.kill();
-        let _ = c.wait();
-    }
+    if let Some(mut c) = state.0.lock().map_err(|e| e.to_string())?.remove(&id) { let _ = c.kill(); let _ = c.wait(); }
     Ok(())
 }
 
@@ -206,6 +193,8 @@ async fn control_official_embed(#[allow(unused_variables)] app: AppHandle, #[all
         if parsed.scheme() != "https" && parsed.scheme() != "http" { return Err("仅支持 HTTP/HTTPS".into()); }
         let main_win = app.get_window("main").ok_or_else(|| "主窗口未就绪".to_string())?;
         let builder = WebviewBuilder::new("ysp-embed", WebviewUrl::External(parsed)).user_agent(YSP_UA).initialization_script(YSP_INIT_JS).on_navigation(|u| matches!(u.scheme(), "https" | "http" | "about"));
+        #[cfg(windows)]
+        let builder = if let Some(d) = WV_DIR.get() { builder.data_directory(d.clone()) } else { builder };
         let wv = main_win.add_child(builder, LogicalPosition::new(lx, ly), LogicalSize::new(lw.max(100.0), lh.max(100.0))).map_err(|e| e.to_string())?;
         if lw < 20.0 || lh < 20.0 { let _ = wv.hide(); }
         let _ = wv.eval(format!("window.__setNexusYspPure&&window.__setNexusYspPure({})", pure));
@@ -217,6 +206,14 @@ async fn control_official_embed(#[allow(unused_variables)] app: AppHandle, #[all
 pub fn run() {
     tauri::Builder::default()
         .manage(ScriptProcessState::default())
+        .setup(|_app| {
+            #[cfg(windows)]
+            if _app.get_webview_window("main").is_none() {
+                let dir = WV_DIR.get_or_init(|| acquire_wv_dir(_app.path().app_local_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("nexustv")))).clone();
+                if let Some(cfg) = _app.config().app.windows.first() { tauri::WebviewWindowBuilder::from_config(_app, cfg)?.data_directory(dir).build()?; }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![probe_url_native, probe_urls_batch_native, fetch_url_native, launch_mpv_player, discover_dlna_devices, cast_dlna_stream, start_script_service, stop_script_service, control_official_embed])
         .run(tauri::generate_context!())
         .expect("error while running NexusTV");
