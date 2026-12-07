@@ -19,3 +19,16 @@ $env:INCLUDE = "$msvc\include;C:\Program Files (x86)\Windows Kits\10\Include\$sd
 
 Set-Location "$PSScriptRoot\.."
 npx tauri android build --apk --target aarch64 --ci
+
+$apksigner = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Recurse -Filter "apksigner.bat" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+$ks = "$env:USERPROFILE\.android\debug.keystore"
+if (-not (Test-Path $ks)) {
+  New-Item -ItemType Directory -Force -Path (Split-Path $ks) | Out-Null
+  & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore $ks -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+}
+$unsigned = "src-tauri\gen\android\app\build\outputs\apk\universal\release\app-universal-release-unsigned.apk"
+$signed = "src-tauri\gen\android\app\build\outputs\apk\universal\release\nexustv-universal-signed.apk"
+if ((Test-Path $unsigned) -and $apksigner) {
+  & $apksigner sign --ks $ks --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out $signed $unsigned
+  Write-Host "Signed APK ready: $signed"
+}

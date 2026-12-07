@@ -5,19 +5,19 @@ export interface IndexPreset { label: string; url: string; kind: 'm3u' | 'html';
 const GCORE = 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main';
 const RAW = 'https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main';
 export const STREAMTV_REPO_EPG = `${GCORE}/epg.xml.gz`;
-export const STREAMTV_DEFAULT_EPG = `${STREAMTV_REPO_EPG},https://epg.51zmt.top:8000/e.xml.gz,https://live.fanmingming.cn/e.xml,https://epg.112114.xyz/pp.xml.gz`;
+export const STREAMTV_DEFAULT_EPG = `${STREAMTV_REPO_EPG},https://epg.pw/xmltv/epg_CN.xml.gz,http://epg.51zmt.top:8000/e.xml.gz,https://raw.githubusercontent.com/fanmingming/live/main/e.xml`;
 export const STREAMTV_STATUS_URL = `${GCORE}/status.json`;
 export const STREAMTV_EPG_UPSTREAM_URL = `${GCORE}/epg_upstream.txt`;
 
 export const EPG_PRESETS: EpgPreset[] = [
   ['仓库全网聚合总表', STREAMTV_REPO_EPG, '推荐'],
-  ['51zmt 极速压缩源', 'https://epg.51zmt.top:8000/e.xml.gz', '国内'],
-  ['51zmt 主节点 (.xml)', 'https://epg.51zmt.top:8000/e.xml', '国内'],
-  ['fanmingming 央视卫视', 'https://live.fanmingming.cn/e.xml', '央视'],
+  ['epg.pw 中国大陆', 'https://epg.pw/xmltv/epg_CN.xml.gz', 'CN'],
+  ['fanmingming 央视卫视', 'https://raw.githubusercontent.com/fanmingming/live/main/e.xml', '央视'],
+  ['51zmt 极速压缩源', 'http://epg.51zmt.top:8000/e.xml.gz', '国内'],
+  ['51zmt 主节点 (.xml)', 'http://epg.51zmt.top:8000/e.xml', '国内'],
   ['112114 综合节点', 'https://epg.112114.xyz/pp.xml.gz', '综合'],
   ['erw 全量节目单', 'https://epg.erw.cc/all.xml.gz', '全量'],
   ['APTV 聚合节目单', 'https://raw.githubusercontent.com/Kimentanm/aptv/master/epg/epg.xml.gz', '聚合'],
-  ['epg.pw 中国大陆', 'https://epg.pw/xmltv/epg_CN.xml.gz', 'CN'],
   ['epg.pw 香港', 'https://epg.pw/xmltv/epg_HK.xml.gz', 'HK'],
   ['epg.pw 台湾', 'https://epg.pw/xmltv/epg_TW.xml.gz', 'TW'],
   ['epg.pw 日本', 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JP'],

@@ -74,6 +74,19 @@ function tagText(body: string, tag: string): string | undefined {
 
 export function parseXmltv(xmlText: string): EpgProgram[] {
   const intern = createStringInterner(32_768);
+  const chMap = new Map<string, string>();
+  let cPos = 0;
+  while (true) {
+    const cs = xmlText.indexOf('<channel', cPos);
+    if (cs === -1) break;
+    const ce = xmlText.indexOf('>', cs + 8);
+    const cc = ce === -1 ? -1 : xmlText.indexOf('</channel>', ce + 1);
+    if (cc === -1) break;
+    cPos = cc + 10;
+    const cid = unescapeXml(attrOf(xmlText.slice(cs + 8, ce), 'id'));
+    const dn = cid ? tagText(xmlText.slice(ce + 1, cc), 'display-name') : undefined;
+    if (cid && dn) chMap.set(cid, dn);
+  }
   const out: EpgProgram[] = [];
   const now = Date.now();
   let [cur, idx] = [0, 0];
@@ -86,7 +99,8 @@ export function parseXmltv(xmlText: string): EpgProgram[] {
     if (pc === -1) break;
     cur = pc + 12;
     const openTag = xmlText.slice(ps + 10, te);
-    const channelId = intern(unescapeXml(attrOf(openTag, 'channel')));
+    const rawCid = unescapeXml(attrOf(openTag, 'channel'));
+    const channelId = intern(chMap.get(rawCid) || rawCid);
     const [sRaw, eRaw] = [attrOf(openTag, 'start'), attrOf(openTag, 'stop')];
     if (!channelId || !sRaw || !eRaw) continue;
     const [start, end] = [parseXmltvTime(sRaw), parseXmltvTime(eRaw)];
