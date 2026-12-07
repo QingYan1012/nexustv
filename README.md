@@ -4,6 +4,12 @@
 
 客户端默认深度联动全自动 7×24h 直播源与电子节目单源仓库 👉 **[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**，开箱即享 **24,000+ 条 2-Hop 测活直播线路** 与 **39 路全网聚合 EPG 电子节目单（110,000+ 条节目预告）**。
 
+## 📥 编译成品一键下载（GitHub Releases）
+
+- 🚀 **最新发布页（`v0.4.0`）**：https://github.com/QingYan1012/nexustv/releases/latest
+- 🪟 **Windows 10/11 64 位独立免安装单文件版 (`.exe`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.4.0/NexusTV-Windows-x64-Portable.exe
+- 🤖 **Android 全架构通用签名版 (`.apk`，手机横竖屏 + 32/64 位智能电视/机顶盒 + 模拟器)**：https://github.com/QingYan1012/nexustv/releases/download/v0.4.0/NexusTV-Android-Universal-Signed.apk
+
 ---
 
 ## 一、配套自动化直播源与 EPG 源仓库
