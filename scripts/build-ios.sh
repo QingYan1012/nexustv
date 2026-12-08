@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NexusTV iOS arm64 Builder + Native WKWebView Bridge Injector + Self-Signer
-# Prebuilds Rust aarch64-apple-ios staticlib directly via Cargo (no cli-options-server daemon required),
+# Prebuilds Rust aarch64-apple-ios staticlib directly via Cargo, keeps project.pbxproj 100% intact,
 # compiles the Xcode arm64 iOS .app bundle unsigned (no paid Apple Developer account required),
 # and runs cryptographic ldid + X.509 self-signing to produce .ipa and TrollStore .tipa bundles.
 set -euo pipefail
@@ -8,6 +8,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+# Ensure Xcode Run Script phases (which reset PATH to /usr/local/bin:/usr/bin:/bin) can locate node & npm
+if [[ -n "${CI:-}" ]]; then
+  sudo mkdir -p /usr/local/bin
+  for tool in node npm npx; do
+    if bin_path="$(command -v "$tool" 2>/dev/null)" && [[ -n "$bin_path" ]] && [[ ! -e "/usr/local/bin/$tool" ]]; then
+      sudo ln -sf "$bin_path" "/usr/local/bin/$tool" || true
+    fi
+  done
+fi
 
 echo "[build-ios] Ensuring Rust aarch64-apple-ios target is installed..."
 rustup target add aarch64-apple-ios
@@ -21,6 +31,7 @@ if [[ ! -d "$ROOT_DIR/src-tauri/gen/apple" ]]; then
 fi
 
 APPLE_DIR="$ROOT_DIR/src-tauri/gen/apple"
+XCODEPROJ="$(find "$APPLE_DIR" -maxdepth 1 -name '*.xcodeproj' | head -n 1)"
 
 # 1. Prebuild Rust staticlib for physical arm64 iOS devices
 export SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -34,36 +45,19 @@ if [[ ! -f "$STATIC_LIB" ]]; then
   exit 1
 fi
 
-# Stage staticlib into all Externals/<arch>/<config>/libapp.a paths expected by Tauri Xcode project
-for cfg_dir in release Release debug Debug; do
-  mkdir -p "$APPLE_DIR/Externals/arm64/$cfg_dir"
-  cp -f "$STATIC_LIB" "$APPLE_DIR/Externals/arm64/$cfg_dir/libapp.a"
-done
-
-# Also inspect project.pbxproj for any custom lib*.a filename and neutralize tauri ios xcode-script IPC check
-XCODEPROJ="$(find "$APPLE_DIR" -maxdepth 1 -name '*.xcodeproj' | head -n 1)"
+# Read project.pbxproj (read-only!) to stage staticlib under every referenced Externals/arm64/<cfg>/lib*.a path
 python3 - "$XCODEPROJ/project.pbxproj" "$APPLE_DIR" "$STATIC_LIB" <<'PY'
 import pathlib, re, shutil, sys
-pbx_path = pathlib.Path(sys.argv[1])
+pbx_txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 apple_dir = pathlib.Path(sys.argv[2])
 static_lib = pathlib.Path(sys.argv[3])
-txt = pbx_path.read_text(encoding="utf-8")
-
-# Copy staticlib to any lib*.a name referenced inside Externals/
-for lib_name in set(re.findall(r"lib[A-Za-z0-9_]+\.a", txt)):
+lib_names = {"libapp.a", "libnexustv_lib.a", *re.findall(r"lib[A-Za-z0-9_]+\.a", pbx_txt)}
+for lib_name in lib_names:
     for cfg in ("release", "Release", "debug", "Debug"):
         dst = apple_dir / "Externals" / "arm64" / cfg / lib_name
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(static_lib, dst)
-
-# Replace `npm run -- tauri ios xcode-script ...` in Run Script phase with prebuilt verification
-patched = re.sub(
-    r"npm run -- tauri ios xcode-script[^\"]*",
-    "echo '[NexusTV] Using prebuilt Rust aarch64-apple-ios staticlib'",
-    txt,
-)
-pbx_path.write_text(patched, encoding="utf-8")
-print(f"[build-ios] Patched {pbx_path} Run Script phase for prebuilt staticlib")
+print(f"[build-ios] Staged prebuilt staticlib as {sorted(lib_names)}")
 PY
 
 # 2. Sync opaque 24-bit RGB iOS AppIcon PNGs into Assets.xcassets
@@ -103,7 +97,7 @@ while IFS= read -r -d '' PLIST; do
   echo "[build-ios] Patched ATS/DLNA/BackgroundAudio Info.plist: $PLIST"
 done < <(find "$APPLE_DIR" -maxdepth 4 -name 'Info.plist' -print0)
 
-# 5. Detect exact Xcode scheme & release configuration name (Tauri XcodeGen uses lowercase 'release')
+# 5. Detect exact Xcode scheme & release configuration name (project.pbxproj untouched!)
 read -r SCHEME REL_CFG < <(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c "
 import json, sys
 p = json.load(sys.stdin)['project']
@@ -114,6 +108,18 @@ rc = next((c for c in cfgs if c.lower() == 'release'), cfgs[0])
 print(sc, rc)
 ")
 DERIVED_DIR="$ROOT_DIR/src-tauri/target/ios-derived"
+
+# Temporarily make `npm run -- tauri ios xcode-script ...` a fast no-op during xcodebuild since staticlib is prebuilt
+cp -f "$ROOT_DIR/package.json" "$ROOT_DIR/package.json.bak"
+restore_pkg() { [[ -f "$ROOT_DIR/package.json.bak" ]] && mv -f "$ROOT_DIR/package.json.bak" "$ROOT_DIR/package.json" || true; }
+trap restore_pkg EXIT
+python3 - "$ROOT_DIR/package.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+obj = json.loads(p.read_text(encoding="utf-8"))
+obj["scripts"]["tauri"] = "node -e \"console.log('[NexusTV] Using prebuilt aarch64-apple-ios staticlib')\""
+p.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+PY
 
 echo "[build-ios] Compiling iOS arm64 app via Xcode (scheme=$SCHEME, configuration=$REL_CFG)..."
 xcodebuild \
@@ -130,6 +136,8 @@ xcodebuild \
   COMPILER_INDEX_STORE_ENABLE=NO \
   OTHER_LDFLAGS='$(inherited) -framework WebKit -framework UIKit -framework Foundation' \
   build
+
+restore_pkg
 
 APP_PATH="$(find "$DERIVED_DIR/Build/Products" -maxdepth 2 -name '*.app' | head -n 1 || true)"
 if [[ -z "$APP_PATH" ]]; then
