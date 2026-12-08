@@ -42,7 +42,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col" style={isNativeAndroid ? undefined : { paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}>
         <header style={isNativeAndroid ? undefined : { paddingTop: 'env(safe-area-inset-top, 0px)' }} className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-xl">
           <div className="phone-landscape-header flex h-12 items-center justify-between gap-2 px-3 sm:h-14 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">

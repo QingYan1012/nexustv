@@ -53,15 +53,17 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       if (cbRef.current.playing) video.play().catch(() => {});
     }
 
-    const onPlay = () => {
-      cbRef.current.onStatusChange?.('playing');
-      if (video.videoWidth > 0) cbRef.current.onStats?.({ width: video.videoWidth, height: video.videoHeight });
-    };
+    const reportDim = () => { if (video.videoWidth > 0) cbRef.current.onStats?.({ width: video.videoWidth, height: video.videoHeight }); };
+    const onPlay = () => { cbRef.current.onStatusChange?.('playing'); reportDim(); };
     const onErr = () => cbRef.current.onStatusChange?.('error', '媒体源无法解码或网络中断');
     video.addEventListener('playing', onPlay);
+    video.addEventListener('loadedmetadata', reportDim);
+    video.addEventListener('resize', reportDim);
     video.addEventListener('error', onErr);
     return () => {
       video.removeEventListener('playing', onPlay);
+      video.removeEventListener('loadedmetadata', reportDim);
+      video.removeEventListener('resize', reportDim);
       video.removeEventListener('error', onErr);
       hlsRef.current?.destroy();
       hlsRef.current = null;
@@ -80,5 +82,5 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     else if (!playing && !v.paused) v.pause();
   }, [muted, volume, playbackSpeed, playing, url]);
 
-  return <video ref={videoRef} playsInline className={`bg-black object-contain ${className}`} />;
+  return <video ref={videoRef} playsInline x-webkit-airplay="allow" className={`bg-black object-contain ${className}`} />;
 };

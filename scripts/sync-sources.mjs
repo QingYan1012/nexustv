@@ -4,15 +4,10 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'public', 'sources');
-const DEFAULT_SEEDS = [
-  'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u',
-  'https://iptv-org.github.io/iptv/countries/cn.m3u',
-  'https://iptv-org.github.io/iptv/countries/hk.m3u',
-  'https://epg.51zmt.top:8001/',
-];
+const DEFAULT_SEEDS = ['https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u', 'https://iptv-org.github.io/iptv/countries/cn.m3u', 'https://iptv-org.github.io/iptv/countries/hk.m3u', 'https://epg.51zmt.top:8001/'];
 
 const fetchText = async (url) => {
-  const r = await fetch(url, { headers: { 'User-Agent': 'NexusTV-Bot/0.3.0' }, signal: AbortSignal.timeout(6000) });
+  const r = await fetch(url, { headers: { 'User-Agent': 'NexusTV-Bot/0.5.0' }, signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 };
@@ -57,14 +52,8 @@ async function main() {
 
   await Promise.allSettled(seeds.map(async (seed) => {
     const text = await fetchText(seed);
-    const links = text.trimStart().startsWith('<')
-      ? Array.from(text.matchAll(/(?:href|src)=["']([^"']+\.(?:m3u8?|txt)(?:\?[^"']*)?)["']/gi), (m) => new URL(m[1], seed).toString()).slice(0, 8)
-      : [seed];
-    await Promise.allSettled(links.map(async (t) => {
-      for (const ch of parseChannels(t === seed ? text : await fetchText(t))) {
-        if (!seen.has(ch.url)) { seen.add(ch.url); candidates.push(ch); }
-      }
-    }));
+    const links = text.trimStart().startsWith('<') ? Array.from(text.matchAll(/(?:href|src)=["']([^"']+\.(?:m3u8?|txt)(?:\?[^"']*)?)["']/gi), (m) => new URL(m[1], seed).toString()).slice(0, 8) : [seed];
+    await Promise.allSettled(links.map(async (t) => { for (const ch of parseChannels(t === seed ? text : await fetchText(t))) if (!seen.has(ch.url)) { seen.add(ch.url); candidates.push(ch); } }));
   }));
 
   const slice = candidates.slice(0, 240), alive = [];

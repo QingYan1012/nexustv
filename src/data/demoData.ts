@@ -3,12 +3,7 @@ import type { ChannelRoute, EpgProgram, NameCleanerRule, PlaylistSource } from '
 
 const now = Date.now();
 const HOUR = 3600_000;
-const HLS = [
-  'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-  'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
-  'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
-  'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8',
-] as const;
+const HLS = ['https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8', 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8', 'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8'] as const;
 
 export const DEMO_SOURCES: PlaylistSource[] = [
   { id: 'src-demo-main', name: '国内高码率精选 (streamtv-sources)', type: 'm3u_url', url: 'https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_hq.m3u', epgUrl: STREAMTV_DEFAULT_EPG, enabled: true, autoRefreshHours: 6, lastUpdated: 0, channelCount: 12, status: 'ready' },
@@ -17,18 +12,12 @@ export const DEMO_SOURCES: PlaylistSource[] = [
 
 type Row = [string, 0 | 1, string, 0 | 1 | 2 | 3, string, string, number, string, number, ChannelRoute['catchup']?, ChannelRoute['health']?, string?];
 const ROWS: Row[] = [
-  ['ch-cctv1-1', 0, '[FHD] CCTV-1 综合 1080P', 0, 'CCTV1', '央视频道', 1, '1080P', 68, 'default', 'healthy', '1574375927938-d5a98e8ffe85'],
-  ['ch-cctv1-2', 1, 'CCTV-1 综合 4K', 1, 'CCTV1', '央视频道', 1, '4K', 92, 'append', 'healthy'],
-  ['ch-cctv1-3', 1, 'CCTV1 备用线路2', 2, 'CCTV1', '央视频道', 1, 'HD', 310, undefined, 'degraded'],
-  ['ch-cctv5-1', 0, 'CCTV-5 体育 1080P', 3, 'CCTV5', '央视频道', 5, '1080P', 74, 'default', 'healthy', '1461896836934-ffe607ba8211'],
-  ['ch-cctv5-2', 1, 'CCTV-5 体育 4K UHD', 0, 'CCTV5', '央视频道', 5, '4K', 112],
-  ['ch-cctv6-1', 0, 'CCTV-6 电影频道 1080P', 2, 'CCTV6', '央视频道', 6, '1080P', 85, 'default', 'healthy', '1489599849927-2ee91cede3ba'],
-  ['ch-cctv13-1', 0, 'CCTV-13 新闻 1080P', 1, 'CCTV13', '央视频道', 13, '1080P', 55, 'default', 'healthy', '1504711434969-e33886168f5c'],
-  ['ch-hunan-1', 0, '湖南卫视 HD', 0, 'HUNAN', '卫视频道', 21, 'HD', 96, 'default', 'healthy', '1514525253161-7a46d19cd819'],
-  ['ch-zhejiang-1', 0, '浙江卫视 1080P', 3, 'ZHEJIANG', '卫视频道', 22, '1080P', 108, 'default', 'healthy', '1470229722913-7c0e2dbbafd3'],
-  ['ch-cgtn-1', 0, 'CGTN Documentary 4K', 2, 'CGTN_DOC', '纪录片与国际', 41, '4K', 118, 'default', 'healthy', '1451187580459-43490279c0fa'],
-  ['ch-nhk-1', 0, 'US | NHK World-Japan 1080P', 1, 'NHK', '纪录片与国际', 42, '1080P', 145, undefined, 'healthy', '1493976040374-85c8e12f0c0e'],
-  ['ch-4k-demo', 1, '4K HDR 超高清测试台', 0, 'UHD4K', '超清专区', 88, '4K', 61, undefined, 'healthy', '1518709268805-4e9042af9f23'],
+  ['ch-cctv1-1', 0, '[FHD] CCTV-1 综合 1080P', 0, 'CCTV1', '央视频道', 1, '1080P', 68, 'default', 'healthy', '1574375927938-d5a98e8ffe85'], ['ch-cctv1-2', 1, 'CCTV-1 综合 4K', 1, 'CCTV1', '央视频道', 1, '4K', 92, 'append', 'healthy'],
+  ['ch-cctv1-3', 1, 'CCTV1 备用线路2', 2, 'CCTV1', '央视频道', 1, 'HD', 310, undefined, 'degraded'], ['ch-cctv5-1', 0, 'CCTV-5 体育 1080P', 3, 'CCTV5', '央视频道', 5, '1080P', 74, 'default', 'healthy', '1461896836934-ffe607ba8211'],
+  ['ch-cctv5-2', 1, 'CCTV-5 体育 4K UHD', 0, 'CCTV5', '央视频道', 5, '4K', 112], ['ch-cctv6-1', 0, 'CCTV-6 电影频道 1080P', 2, 'CCTV6', '央视频道', 6, '1080P', 85, 'default', 'healthy', '1489599849927-2ee91cede3ba'],
+  ['ch-cctv13-1', 0, 'CCTV-13 新闻 1080P', 1, 'CCTV13', '央视频道', 13, '1080P', 55, 'default', 'healthy', '1504711434969-e33886168f5c'], ['ch-hunan-1', 0, '湖南卫视 HD', 0, 'HUNAN', '卫视频道', 21, 'HD', 96, 'default', 'healthy', '1514525253161-7a46d19cd819'],
+  ['ch-zhejiang-1', 0, '浙江卫视 1080P', 3, 'ZHEJIANG', '卫视频道', 22, '1080P', 108, 'default', 'healthy', '1470229722913-7c0e2dbbafd3'], ['ch-cgtn-1', 0, 'CGTN Documentary 4K', 2, 'CGTN_DOC', '纪录片与国际', 41, '4K', 118, 'default', 'healthy', '1451187580459-43490279c0fa'],
+  ['ch-nhk-1', 0, 'US | NHK World-Japan 1080P', 1, 'NHK', '纪录片与国际', 42, '1080P', 145, undefined, 'healthy', '1493976040374-85c8e12f0c0e'], ['ch-4k-demo', 1, '4K HDR 超高清测试台', 0, 'UHD4K', '超清专区', 88, '4K', 61, undefined, 'healthy', '1518709268805-4e9042af9f23'],
 ];
 
 export const DEMO_CHANNELS: ChannelRoute[] = ROWS.map(([id, s, name, h, tvgId, group, channelNumber, quality, latencyMs, catchup, health = 'healthy', photo]) => ({

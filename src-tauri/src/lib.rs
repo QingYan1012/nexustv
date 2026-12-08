@@ -3,11 +3,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::net::UdpSocket;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::{Child, Command};
+#[cfg(any(target_os = "android", target_os = "ios"))]
+use std::process::Child;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Url};
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tokio::sync::Semaphore;
 #[cfg(windows)]
@@ -29,7 +32,7 @@ fn acquire_wv_dir(base: PathBuf) -> PathBuf {
 
 static HTTP_POOL: OnceLock<reqwest::Client> = OnceLock::new();
 fn client() -> &'static reqwest::Client {
-    HTTP_POOL.get_or_init(|| reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.3.0").build().expect("http pool"))
+    HTTP_POOL.get_or_init(|| reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.5.0").build().expect("http pool"))
 }
 
 #[derive(Default)]
@@ -69,11 +72,11 @@ async fn probe_one(url: String, ua: String) -> ProbeResult {
 }
 
 #[tauri::command]
-async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> { Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.3.0".into())).await) }
+async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> { Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.5.0".into())).await) }
 
 #[tauri::command]
 async fn probe_urls_batch_native(urls: Vec<String>, ua: Option<String>, concurrency: Option<usize>) -> Result<Vec<ProbeResult>, String> {
-    let (ua_str, sem) = (ua.unwrap_or_else(|| "NexusTV/0.3.0".into()), Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128))));
+    let (ua_str, sem) = (ua.unwrap_or_else(|| "NexusTV/0.5.0".into()), Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128))));
     let tasks: Vec<_> = urls.into_iter().map(|u| { let (s, ua_c) = (sem.clone(), ua_str.clone()); tokio::spawn(async move { let _p = s.acquire().await; probe_one(u, ua_c).await }) }).collect();
     let mut out = Vec::with_capacity(tasks.len());
     for t in tasks { out.push(t.await.unwrap_or(ProbeResult { ok: false, status: 0, latency_ms: 3200 })); }
@@ -93,14 +96,32 @@ async fn fetch_url_native(url: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn launch_mpv_player(url: String, title: String, user_agent: Option<String>, referrer: Option<String>) -> Result<(), String> {
-    let low = url.trim().to_ascii_lowercase();
-    if !(low.starts_with("http://") || low.starts_with("https://") || low.starts_with("rtmp://") || low.starts_with("rtsp://")) { return Err("非法流地址协议".into()); }
-    let mut cmd = Command::new("mpv");
-    cmd.arg(format!("--force-media-title={}", title));
-    if let Some(ua) = user_agent.filter(|s| !s.trim().is_empty()) { cmd.arg(format!("--user-agent={}", ua)); }
-    if let Some(rf) = referrer.filter(|s| !s.trim().is_empty()) { cmd.arg(format!("--referrer={}", rf)); }
-    cmd.arg("--").arg(&url).spawn().map(|_| ()).map_err(|e| format!("启动 mpv 失败: {}", e))
+fn launch_mpv_player(#[allow(unused_variables)] url: String, #[allow(unused_variables)] title: String, #[allow(unused_variables)] user_agent: Option<String>, #[allow(unused_variables)] referrer: Option<String>) -> Result<(), String> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    { Err("移动端沙盒不支持唤起外部 MPV 进程".into()) }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let low = url.trim().to_ascii_lowercase();
+        if !(low.starts_with("http://") || low.starts_with("https://") || low.starts_with("rtmp://") || low.starts_with("rtsp://")) { return Err("非法流地址协议".into()); }
+        let ua = user_agent.filter(|s| !s.trim().is_empty());
+        let rf = referrer.filter(|s| !s.trim().is_empty());
+        for bin in ["mpv", "celluloid", "vlc"] {
+            let mut cmd = Command::new(bin);
+            if bin == "mpv" {
+                cmd.arg(format!("--force-media-title={}", title));
+                if let Some(ref u) = ua { cmd.arg(format!("--user-agent={}", u)); }
+                if let Some(ref r) = rf { cmd.arg(format!("--referrer={}", r)); }
+                cmd.arg("--").arg(&url);
+            } else if bin == "vlc" {
+                cmd.arg(format!("--meta-title={}", title));
+                if let Some(ref u) = ua { cmd.arg(format!(":http-user-agent={}", u)); }
+                if let Some(ref r) = rf { cmd.arg(format!(":http-referrer={}", r)); }
+                cmd.arg(&url);
+            } else { cmd.arg(&url); }
+            if cmd.spawn().is_ok() { return Ok(()); }
+        }
+        Err("未检测到 mpv / celluloid / vlc 外部播放器".into())
+    }
 }
 
 fn xml_tag(xml: &str, tag: &str) -> Option<String> {
@@ -150,10 +171,15 @@ async fn cast_dlna_stream(control_url: String, stream_url: String, title: String
 }
 
 #[tauri::command]
-fn start_script_service(state: tauri::State<'_, ScriptProcessState>, id: String, command: String, args: Vec<String>) -> Result<(), String> {
-    let mut map = state.0.lock().map_err(|e| e.to_string())?;
-    if !map.contains_key(&id) { map.insert(id, Command::new(&command).args(&args).spawn().map_err(|e| format!("启动脚本失败: {}", e))?); }
-    Ok(())
+fn start_script_service(#[allow(unused_variables)] state: tauri::State<'_, ScriptProcessState>, #[allow(unused_variables)] id: String, #[allow(unused_variables)] command: String, #[allow(unused_variables)] args: Vec<String>) -> Result<(), String> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    { Err("移动端沙盒不支持本地守护脚本".into()) }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let mut map = state.0.lock().map_err(|e| e.to_string())?;
+        if !map.contains_key(&id) { map.insert(id, Command::new(&command).args(&args).spawn().map_err(|e| format!("启动脚本失败: {}", e))?); }
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -162,14 +188,14 @@ fn stop_script_service(state: tauri::State<'_, ScriptProcessState>, id: String) 
     Ok(())
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const YSP_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0";
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const YSP_INIT_JS: &str = r#"(function(){if(window.__nexusYspInit)return;window.__nexusYspInit=true;window.__nexusYspPure=true;function sync(){var s=document.getElementById('nexus-ysp-css');if(!window.__nexusYspPure){if(s)s.remove();document.querySelectorAll('[data-nysp-pin]').forEach(function(el){el.style.cssText='';el.removeAttribute('data-nysp-pin')});return;}if(!s){s=document.createElement('style');s.id='nexus-ysp-css';s.textContent='html,body{background:#000!important;overflow:hidden!important;margin:0!important}.header,.ysp-header,[class*=header-wrap],[class*=Header],[class*=login-mask],[class*=yspLogin],[class*=RightList],[class*=right-list],[class*=footer],.footer{display:none!important}';(document.head||document.documentElement).appendChild(s);}var v=document.querySelector('video');if(v){if(v.paused)v.play().catch(function(){});var p=v.closest('.video-player,#player,[class*=player-box],[class*=videoBox],[class*=VideoBox],[class*=tv-player]')||v.parentElement;if(p&&!p.hasAttribute('data-nysp-pin')){p.setAttribute('data-nysp-pin','1');p.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;background:#000!important;margin:0!important;padding:0!important';}}}window.__setNexusYspPure=function(p){window.__nexusYspPure=!!p;sync()};setInterval(sync,700);document.addEventListener('DOMContentLoaded',sync);})();"#;
 
 #[tauri::command]
 async fn control_official_embed(#[allow(unused_variables)] app: AppHandle, #[allow(unused_variables)] action: String, #[allow(unused_variables)] url: Option<String>, #[allow(unused_variables)] x: Option<f64>, #[allow(unused_variables)] y: Option<f64>, #[allow(unused_variables)] width: Option<f64>, #[allow(unused_variables)] height: Option<f64>, #[allow(unused_variables)] pure_mode: Option<bool>) -> Result<(), String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let (lx, ly, lw, lh, pure) = (x.unwrap_or(0.0), y.unwrap_or(0.0), width.unwrap_or(0.0), height.unwrap_or(0.0), pure_mode.unwrap_or(true));
         if let Some(wv) = app.get_webview("ysp-embed") {

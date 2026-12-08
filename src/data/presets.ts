@@ -10,37 +10,20 @@ export const STREAMTV_STATUS_URL = `${GCORE}/status.json`;
 export const STREAMTV_EPG_UPSTREAM_URL = `${GCORE}/epg_upstream.txt`;
 
 export const EPG_PRESETS: EpgPreset[] = [
-  ['仓库全网聚合总表', STREAMTV_REPO_EPG, '推荐'],
-  ['epg.pw 中国大陆', 'https://epg.pw/xmltv/epg_CN.xml.gz', 'CN'],
-  ['fanmingming 央视卫视', 'https://raw.githubusercontent.com/fanmingming/live/main/e.xml', '央视'],
-  ['51zmt 极速压缩源', 'http://epg.51zmt.top:8000/e.xml.gz', '国内'],
-  ['51zmt 主节点 (.xml)', 'http://epg.51zmt.top:8000/e.xml', '国内'],
-  ['112114 综合节点', 'https://epg.112114.xyz/pp.xml.gz', '综合'],
-  ['erw 全量节目单', 'https://epg.erw.cc/all.xml.gz', '全量'],
-  ['APTV 聚合节目单', 'https://raw.githubusercontent.com/Kimentanm/aptv/master/epg/epg.xml.gz', '聚合'],
-  ['epg.pw 香港', 'https://epg.pw/xmltv/epg_HK.xml.gz', 'HK'],
-  ['epg.pw 台湾', 'https://epg.pw/xmltv/epg_TW.xml.gz', 'TW'],
-  ['epg.pw 日本', 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JP'],
-  ['epg.pw 韩国', 'https://epg.pw/xmltv/epg_KR.xml.gz', 'KR'],
-  ['epg.pw 英语/国际', 'https://epg.pw/xmltv/epg_US.xml.gz', 'EN'],
+  ['仓库全网聚合总表', STREAMTV_REPO_EPG, '推荐'], ['epg.pw 中国大陆', 'https://epg.pw/xmltv/epg_CN.xml.gz', 'CN'], ['fanmingming 央视卫视', 'https://raw.githubusercontent.com/fanmingming/live/main/e.xml', '央视'],
+  ['51zmt 极速压缩源', 'http://epg.51zmt.top:8000/e.xml.gz', '国内'], ['51zmt 主节点 (.xml)', 'http://epg.51zmt.top:8000/e.xml', '国内'], ['112114 综合节点', 'https://epg.112114.xyz/pp.xml.gz', '综合'],
+  ['erw 全量节目单', 'https://epg.erw.cc/all.xml.gz', '全量'], ['APTV 聚合节目单', 'https://raw.githubusercontent.com/Kimentanm/aptv/master/epg/epg.xml.gz', '聚合'], ['epg.pw 香港', 'https://epg.pw/xmltv/epg_HK.xml.gz', 'HK'],
+  ['epg.pw 台湾', 'https://epg.pw/xmltv/epg_TW.xml.gz', 'TW'], ['epg.pw 日本', 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JP'], ['epg.pw 韩国', 'https://epg.pw/xmltv/epg_KR.xml.gz', 'KR'], ['epg.pw 英语/国际', 'https://epg.pw/xmltv/epg_US.xml.gz', 'EN'],
 ].map(([label, url, tag]) => ({ label, url, tag }));
 
-export const STREAMTV_SOURCE_PRESETS: StreamTvPreset[] = (
-  [
-    ['st-live', 'live', '正常频道总表', `${GCORE}/live.m3u`, STREAMTV_DEFAULT_EPG, '推荐'],
-    ['st-hq', 'cn_hq', '国内高码率精选', `${GCORE}/playlists/cn_hq.m3u`, STREAMTV_DEFAULT_EPG, '高码'],
-    ['st-cctv', 'cn_cctv', '国内央视频道', `${GCORE}/playlists/cn_cctv.m3u`, STREAMTV_DEFAULT_EPG, '央视'],
-    ['st-ipv4', 'cn_ipv4', '国内纯 IPv4 源', `${GCORE}/playlists/cn_ipv4.m3u`, STREAMTV_DEFAULT_EPG, 'IPv4'],
-    ['st-zh', 'zh', '中文频道总汇', `${GCORE}/playlists/zh.m3u`, STREAMTV_DEFAULT_EPG, '中文'],
-    ['st-cn', 'cn', '国内汇整源', `${GCORE}/playlists/cn.m3u`, STREAMTV_DEFAULT_EPG, '国内'],
-    ['st-local', 'cn_local', '国内地方电视', `${GCORE}/playlists/cn_local.m3u`, STREAMTV_DEFAULT_EPG, '地方'],
-    ['st-third', 'cn_third', '国内三方源', `${GCORE}/playlists/cn_third.m3u`, STREAMTV_DEFAULT_EPG, '三方'],
-    ['st-en', 'en', '英语频道', `${RAW}/playlists/en.m3u`, 'https://epg.pw/xmltv/epg_US.xml.gz', 'EN'],
-    ['st-ja', 'ja', '日语频道', `${RAW}/playlists/ja.m3u`, 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JA'],
-    ['st-ko', 'ko', '韩语频道', `${RAW}/playlists/ko.m3u`, 'https://epg.pw/xmltv/epg_KR.xml.gz', 'KO'],
-    ['st-multi', 'multi', '多语种国际频道', `${GCORE}/playlists/multi.m3u`, STREAMTV_DEFAULT_EPG, '国际'],
-  ] as const
-).map(([id, slug, label, url, epgUrl, tag]) => ({ id, slug, label, url, epgUrl, tag }));
+export const STREAMTV_SOURCE_PRESETS: StreamTvPreset[] = ([
+  ['st-live', 'live', '正常频道总表', `${GCORE}/live.m3u`, STREAMTV_DEFAULT_EPG, '推荐'], ['st-hq', 'cn_hq', '国内高码率精选', `${GCORE}/playlists/cn_hq.m3u`, STREAMTV_DEFAULT_EPG, '高码'],
+  ['st-cctv', 'cn_cctv', '国内央视频道', `${GCORE}/playlists/cn_cctv.m3u`, STREAMTV_DEFAULT_EPG, '央视'], ['st-ipv4', 'cn_ipv4', '国内纯 IPv4 源', `${GCORE}/playlists/cn_ipv4.m3u`, STREAMTV_DEFAULT_EPG, 'IPv4'],
+  ['st-zh', 'zh', '中文频道总汇', `${GCORE}/playlists/zh.m3u`, STREAMTV_DEFAULT_EPG, '中文'], ['st-cn', 'cn', '国内汇整源', `${GCORE}/playlists/cn.m3u`, STREAMTV_DEFAULT_EPG, '国内'],
+  ['st-local', 'cn_local', '国内地方电视', `${GCORE}/playlists/cn_local.m3u`, STREAMTV_DEFAULT_EPG, '地方'], ['st-third', 'cn_third', '国内三方源', `${GCORE}/playlists/cn_third.m3u`, STREAMTV_DEFAULT_EPG, '三方'],
+  ['st-en', 'en', '英语频道', `${RAW}/playlists/en.m3u`, 'https://epg.pw/xmltv/epg_US.xml.gz', 'EN'], ['st-ja', 'ja', '日语频道', `${RAW}/playlists/ja.m3u`, 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JA'],
+  ['st-ko', 'ko', '韩语频道', `${RAW}/playlists/ko.m3u`, 'https://epg.pw/xmltv/epg_KR.xml.gz', 'KO'], ['st-multi', 'multi', '多语种国际频道', `${GCORE}/playlists/multi.m3u`, STREAMTV_DEFAULT_EPG, '国际'],
+] as const).map(([id, slug, label, url, epgUrl, tag]) => ({ id, slug, label, url, epgUrl, tag }));
 
 export function mergeRepoStatusIntoPresets(raw: unknown, epgUpstreamText?: string): { presets: StreamTvPreset[]; epgPresets: EpgPreset[]; updatedAt?: string } {
   const baseEpg = EPG_PRESETS.map((e) => ({ ...e }));

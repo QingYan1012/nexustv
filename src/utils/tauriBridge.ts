@@ -2,7 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 
 export interface DlnaDeviceInfo { id: string; location: string; friendly_name: string; host: string; control_url: string; }
 export interface ProbeOutcome { ok: boolean; latencyMs: number; skipped?: boolean; }
-export interface NexusAndroidApi {
+export type RuntimePlatform = 'ios' | 'android' | 'linux' | 'windows' | 'macos' | 'web';
+export interface NexusMobileApi {
   openOfficialLive: (url: string, title: string) => void;
   controlOfficialEmbed?: (action: string, url: string, x: number, y: number, width: number, height: number, pureMode: boolean) => void;
   setOrientation?: (mode: 'landscape' | 'portrait' | 'auto') => void;
@@ -10,13 +11,21 @@ export interface NexusAndroidApi {
   isTvDevice?: () => boolean;
 }
 
-declare global {
-  interface Window { NexusAndroid?: NexusAndroidApi; }
-}
+declare global { interface Window { NexusAndroid?: NexusMobileApi; NexusIOS?: NexusMobileApi; } }
 
+const mobileBridge = (): NexusMobileApi | undefined => (typeof window !== 'undefined' ? (window.NexusAndroid ?? window.NexusIOS) : undefined);
 export const isTauriRuntime = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-export const isDevServerProxyAvailable = (): boolean =>
-  typeof window !== 'undefined' && !isTauriRuntime() && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+export function detectPlatform(ua = typeof navigator !== 'undefined' ? navigator.userAgent : '', touchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0): RuntimePlatform {
+  if (typeof window !== 'undefined' && window.NexusIOS) return 'ios';
+  if (typeof window !== 'undefined' && window.NexusAndroid) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  if (!isTauriRuntime()) return 'web';
+  return /Linux|X11|Wayland/i.test(ua) ? 'linux' : /Windows/i.test(ua) ? 'windows' : /Mac OS X|Macintosh/i.test(ua) ? 'macos' : 'web';
+}
+export const isMobileRuntime = (): boolean => { const p = detectPlatform(); return p === 'ios' || p === 'android'; };
+export const isDesktopTauriRuntime = (): boolean => isTauriRuntime() && !isMobileRuntime();
+export const isDevServerProxyAvailable = (): boolean => typeof window !== 'undefined' && !isTauriRuntime() && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 export function buildPlayableUrl(url: string, userAgent?: string, referrer?: string): string {
   if (!url || !/^https?:\/\//i.test(url) || !isDevServerProxyAvailable()) return url;
@@ -26,7 +35,7 @@ export function buildPlayableUrl(url: string, userAgent?: string, referrer?: str
   return `/api/proxy?${q.toString()}`;
 }
 
-export async function probeUrlsBatchUnified(urls: string[], ua = 'NexusTV/0.3.0', concurrency = 64): Promise<ProbeOutcome[]> {
+export async function probeUrlsBatchUnified(urls: string[], ua = 'NexusTV/0.5.0', concurrency = 64): Promise<ProbeOutcome[]> {
   if (urls.length === 0) return [];
   if (isTauriRuntime()) {
     const res = await invoke<Array<{ ok: boolean; latency_ms: number }>>('probe_urls_batch_native', { urls, ua, concurrency });
@@ -39,9 +48,8 @@ export async function probeUrlsBatchUnified(urls: string[], ua = 'NexusTV/0.3.0'
   return urls.map(() => ({ ok: true, latencyMs: 0, skipped: true }));
 }
 
-export async function probeUrlUnified(url: string, ua = 'NexusTV/0.3.0'): Promise<ProbeOutcome> {
-  return (await probeUrlsBatchUnified([url], ua, 1))[0] ?? { ok: false, latencyMs: 3200 };
-}
+export const probeUrlUnified = async (url: string, ua = 'NexusTV/0.5.0'): Promise<ProbeOutcome> =>
+  (await probeUrlsBatchUnified([url], ua, 1))[0] ?? { ok: false, latencyMs: 3200 };
 
 export async function fetchNativeOrWeb(url: string, ua?: string): Promise<string> {
   if (isTauriRuntime()) return invoke<string>('fetch_url_native', { url });
@@ -49,16 +57,14 @@ export async function fetchNativeOrWeb(url: string, ua?: string): Promise<string
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   if (!isDevServerProxyAvailable() && /\.gz(\?|$)/i.test(url) && typeof DecompressionStream !== 'undefined') {
     const raw = new Uint8Array(await res.arrayBuffer());
-    if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
-      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    }
+    if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     return new TextDecoder().decode(raw);
   }
   return res.text();
 }
 
 export async function launchMpvExternal(p: { url: string; title: string; userAgent?: string; referrer?: string }): Promise<void> {
-  if (!isTauriRuntime()) throw new Error('外部 libmpv 联动仅在 Tauri 桌面端可用');
+  if (!isDesktopTauriRuntime()) throw new Error('外部 MPV/VLC 播放器联动仅在 Windows / Linux / macOS 桌面端可用');
   return invoke('launch_mpv_player', { url: p.url, title: p.title, userAgent: p.userAgent ?? null, referrer: p.referrer ?? null });
 }
 
@@ -68,25 +74,21 @@ export async function discoverDlnaDevices(): Promise<DlnaDeviceInfo[]> {
 }
 
 export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string; title: string }) => { if (isTauriRuntime()) await invoke('cast_dlna_stream', p); };
-export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => { if (isTauriRuntime()) await invoke('start_script_service', p); };
-export const stopScriptServiceNative = async (id: string) => { if (isTauriRuntime()) await invoke('stop_script_service', { id }); };
-export const isNativeEmbedCapable = (): boolean => typeof window !== 'undefined' && (Boolean(window.NexusAndroid?.controlOfficialEmbed) || isTauriRuntime());
+export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => { if (isDesktopTauriRuntime()) await invoke('start_script_service', p); };
+export const stopScriptServiceNative = async (id: string) => { if (isDesktopTauriRuntime()) await invoke('stop_script_service', { id }); };
+export const isNativeEmbedCapable = (): boolean => Boolean(mobileBridge()?.controlOfficialEmbed) || isDesktopTauriRuntime();
 export async function controlOfficialEmbedUnified(p: { action: 'mount' | 'bounds' | 'pure' | 'reload' | 'close'; url?: string; x?: number; y?: number; width?: number; height?: number; pureMode?: boolean }): Promise<void> {
-  if (typeof window !== 'undefined' && window.NexusAndroid?.controlOfficialEmbed) {
-    window.NexusAndroid.controlOfficialEmbed(p.action, p.url ?? '', p.x ?? 0, p.y ?? 0, p.width ?? 0, p.height ?? 0, p.pureMode ?? true);
-    return;
-  }
-  if (isTauriRuntime()) await invoke('control_official_embed', { action: p.action, url: p.url ?? null, x: p.x ?? null, y: p.y ?? null, width: p.width ?? null, height: p.height ?? null, pureMode: p.pureMode ?? null });
+  const mb = mobileBridge();
+  if (mb?.controlOfficialEmbed) { mb.controlOfficialEmbed(p.action, p.url ?? '', p.x ?? 0, p.y ?? 0, p.width ?? 0, p.height ?? 0, p.pureMode ?? true); return; }
+  if (isDesktopTauriRuntime()) await invoke('control_official_embed', { action: p.action, url: p.url ?? null, x: p.x ?? null, y: p.y ?? null, width: p.width ?? null, height: p.height ?? null, pureMode: p.pureMode ?? null });
 }
 
 export function setDeviceOrientation(mode: 'landscape' | 'portrait' | 'auto'): void {
-  if (typeof window !== 'undefined') window.NexusAndroid?.setOrientation?.(mode);
+  mobileBridge()?.setOrientation?.(mode);
   const ori = typeof screen !== 'undefined' ? (screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void>; unlock?: () => void }) : undefined;
   if (!ori) return;
   if (mode === 'auto') ori.unlock?.();
   else void ori.lock?.(mode)?.catch(() => {});
 }
 
-export function setImmersiveMode(fullscreen: boolean): void {
-  if (typeof window !== 'undefined') window.NexusAndroid?.setImmersive?.(fullscreen);
-}
+export const setImmersiveMode = (fullscreen: boolean): void => { mobileBridge()?.setImmersive?.(fullscreen); };

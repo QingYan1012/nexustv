@@ -5,6 +5,7 @@ import { EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_EPG_UPSTREAM_URL, STR
 import { useAppStore } from '../store/useAppStore';
 import { UI } from '../types/iptv';
 import { fetchTextWithMirrors } from '../utils/m3uParser';
+import { isMobileRuntime } from '../utils/tauriBridge';
 
 export const SourcesPage: React.FC = () => {
   const {
@@ -202,7 +203,7 @@ export const SourcesPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="glass-panel rounded-3xl p-4 sm:p-6">
+      {!isMobileRuntime() && <div className="glass-panel rounded-3xl p-4 sm:p-6">
         <h3 className="flex items-center gap-2 text-sm font-bold"><Terminal className="h-4 w-4 text-purple-400" /> 本地聚合脚本与自定义代理服务</h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-[150px_110px_1fr_auto]">
           <input value={svc.name} onChange={(e) => setSvc({ ...svc, name: e.target.value })} placeholder="服务名称" className={UI.input} />
@@ -218,7 +219,7 @@ export const SourcesPage: React.FC = () => {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
       <PublicIndexModal open={indexModalOpen} onClose={() => setIndexModalOpen(false)} />
     </div>
   );

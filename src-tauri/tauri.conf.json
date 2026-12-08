@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "NexusTV",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "identifier": "app.nexustv.player",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -28,10 +28,36 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Video",
+    "shortDescription": "Ultra-lightweight Cross-platform IPTV & EPG Player",
+    "longDescription": "NexusTV cross-platform IPTV, EPG XMLTV & official live streaming client for Windows, Linux, Android, Android TV, and iOS.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "iOS": {
+      "minimumSystemVersion": "14.0"
+    },
+    "linux": {
+      "deb": {
+        "section": "video",
+        "priority": "optional",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good"
+        ]
+      },
+      "rpm": {
+        "release": "1"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
   }
 }

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Cast, ChevronDown, ChevronLeft, ChevronUp, ExternalLink, History, Layers, ListVideo, Minimize2, Pause, PictureInPicture2, Play, RefreshCw, Smartphone, Star, Volume2, VolumeX, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { formatTimeHM } from '../utils/epgParser';
-import { launchMpvExternal, setDeviceOrientation, setImmersiveMode } from '../utils/tauriBridge';
+import { isDesktopTauriRuntime, launchMpvExternal, setDeviceOrientation, setImmersiveMode } from '../utils/tauriBridge';
 import { CastModal } from './Overlays';
 import { VideoSurface } from './VideoSurface';
 import { VirtualList } from './VirtualList';
@@ -50,9 +50,13 @@ export const PlayerOverlay: React.FC = () => {
 
   useEffect(() => {
     setImmersiveMode(isFullscreenPlayer);
-    if (isFullscreenPlayer) scheduleOsdHide();
-    else if (oriRef.current !== 'auto') { oriRef.current = 'auto'; setDeviceOrientation('auto'); }
-    return () => { if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current); };
+    let wl: { release?: () => Promise<void> } | null = null;
+    if (isFullscreenPlayer) {
+      scheduleOsdHide();
+      const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+      nav.wakeLock?.request('screen').then((s) => { wl = s; }).catch(() => {});
+    } else if (oriRef.current !== 'auto') { oriRef.current = 'auto'; setDeviceOrientation('auto'); }
+    return () => { if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current); void wl?.release?.().catch(() => {}); };
   }, [isFullscreenPlayer, activePlayUrl, scheduleOsdHide]);
 
   useEffect(() => () => { setImmersiveMode(false); setDeviceOrientation('auto'); }, []);
@@ -164,8 +168,11 @@ export const PlayerOverlay: React.FC = () => {
   const shownProg = activeCatchupProgram ?? getCurrentProgram(activeRoute);
   const togglePip = async () => {
     try {
+      const v = document.querySelector('video') as (HTMLVideoElement & { webkitPresentationMode?: string; webkitSupportsPresentationMode?: (m: string) => boolean; webkitSetPresentationMode?: (m: string) => void }) | null;
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
-      else await document.querySelector('video')?.requestPictureInPicture();
+      else if (v?.requestPictureInPicture) await v.requestPictureInPicture();
+      else if (v?.webkitSupportsPresentationMode?.('picture-in-picture')) v.webkitSetPresentationMode?.(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+      else setToast('当前环境不支持画中画');
     } catch { setToast('当前环境不支持画中画'); }
   };
 
@@ -204,7 +211,7 @@ export const PlayerOverlay: React.FC = () => {
               {currentMerged && <button onClick={() => toggleFavorite(currentMerged.key)} className={`rounded-xl p-2 ${currentMerged.isFavorite ? 'bg-amber-500/25 text-amber-300' : 'bg-white/15 hover:bg-white/25'}`}><Star className="h-4 w-4" fill={currentMerged.isFavorite ? 'currentColor' : 'none'} /></button>}
               <button onClick={togglePip} className="rounded-xl bg-white/15 p-2 hover:bg-white/25"><PictureInPicture2 className="h-4 w-4" /></button>
               <button onClick={() => setCastOpen(true)} className="rounded-xl bg-white/15 p-2 hover:bg-white/25"><Cast className="h-4 w-4" /></button>
-              <button onClick={() => void launchMpvExternal({ url: activePlayUrl, title: currentMerged?.displayName ?? activeRoute.name, userAgent: activeRoute.userAgent || globalHeaders.userAgent || undefined, referrer: activeRoute.referrer }).then(() => setToast('已唤起外部 MPV')).catch((e) => setToast(e instanceof Error ? e.message : '调用失败'))} className="hidden items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs hover:bg-white/25 md:flex"><ExternalLink className="h-3.5 w-3.5" /> MPV</button>
+              {isDesktopTauriRuntime() && <button onClick={() => void launchMpvExternal({ url: activePlayUrl, title: currentMerged?.displayName ?? activeRoute.name, userAgent: activeRoute.userAgent || globalHeaders.userAgent || undefined, referrer: activeRoute.referrer }).then(() => setToast('已唤起外部播放器')).catch((e) => setToast(e instanceof Error ? e.message : '调用失败'))} className="hidden items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs hover:bg-white/25 md:flex"><ExternalLink className="h-3.5 w-3.5" /> MPV</button>}
               <button onClick={stopPlayback} className="rounded-xl bg-red-500/85 p-2 hover:bg-red-500"><X className="h-4 w-4" /></button>
             </div>
           </div>

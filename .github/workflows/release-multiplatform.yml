@@ -1,0 +1,169 @@
+name: Multi-Platform Build & Self-Signed Release (Linux / iOS / Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to publish (e.g. v0.5.0)'
+        required: false
+        default: 'v0.5.0'
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  build-linux-selfsigned:
+    name: Linux x64 Build & GPG/X.509 Self-Sign (.deb / .rpm / .AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux WebKitGTK, RPM, AppImage & GPG signing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf build-essential curl wget file libssl-dev \
+            libfuse2 rpm gnupg binutils openssl
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build & cryptographically self-sign Linux bundles
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+        run: bash scripts/build-linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-selfsigned
+          path: release-artifacts/linux/*
+          if-no-files-found: error
+
+  build-ios-selfsigned:
+    name: iOS arm64 Xcode Build & ldid/X.509 Self-Sign (.ipa / .tipa)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ldid for iOS Mach-O self-signing
+        run: brew install ldid
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm ci
+
+      - name: Compile iOS arm64 app, inject WKWebView bridge & self-sign IPA/TIPA
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_MOBILEPROVISION_BASE64: ${{ secrets.IOS_MOBILEPROVISION_BASE64 }}
+        run: bash scripts/build-ios.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-selfsigned
+          path: release-artifacts/ios/*
+          if-no-files-found: error
+
+  build-windows-portable:
+    name: Windows x64 Portable EXE Build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm ci
+      - run: npx tauri build --no-bundle --ci
+
+      - name: Stage Windows portable executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-artifacts/windows | Out-Null
+          Copy-Item src-tauri/target/release/nexustv.exe release-artifacts/windows/NexusTV-Windows-x64-Portable.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: release-artifacts/windows/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Unified Self-Signed GitHub Release
+    needs: [build-linux-selfsigned, build-ios-selfsigned, build-windows-portable]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Carry forward signed Android Universal APK so latest release covers all 4 platforms
+        run: |
+          curl -fsSL -o dist-release/NexusTV-Android-Universal-Signed.apk \
+            "https://github.com/${{ github.repository }}/releases/download/v0.4.0/NexusTV-Android-Universal-Signed.apk" || true
+          ls -lh dist-release/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || 'v0.5.0' }}
+          name: "NexusTV ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || 'v0.5.0' }} (Linux Self-Signed + iOS Self-Signed IPA/TIPA + Windows EXE + Android APK)"
+          generate_release_notes: false
+          body: |
+            ## NexusTV 全平台自签正式版 (${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || 'v0.5.0' }})
+
+            ### 🐧 Linux 桌面端（x86_64 · GPG RSA-4096 + X.509 双重自签）
+            - **`NexusTV-Linux-x64-SelfSigned.AppImage`**：免安装通用单文件版（`chmod +x` 直接运行，内置 Wayland/NVIDIA WebKitGTK 防黑屏守护与 MPV/Celluloid/VLC 联动）
+            - **`NexusTV-Linux-x64-SelfSigned.deb`**：Ubuntu / Debian / Linux Mint / Deepin / UOS 安装包（内嵌 `_gpgorigin` 归档自签）
+            - **`NexusTV-Linux-x64-SelfSigned.rpm`**：Fedora / RHEL / Rocky / openSUSE 安装包（内嵌 `rpmsign` 包头 GPG 自签）
+            - **验签公钥与摘要**：`nexustv-linux-selfsign-pubkey.asc`、`nexustv-linux-selfsign-cert.pem`、`SHA256SUMS-Linux.txt` / `.asc`
+
+            ### 🍎 iOS 移动端（arm64 iPhone / iPad · `ldid` + X.509 自签）
+            - **`NexusTV-iOS-arm64-SelfSigned.ipa`**：iOS 真机通用自签包（内置原生 `WKWebView` 央视频客户端内直连、AirPlay 隔空播放、WebKit 画中画、HTTP 直播流 ATS 放行与局域网 DLNA 投屏；支持 **AltStore / SideStore / Sideloadly / 爱思助手 / 牛蛙助手** 侧载及越狱设备直装）
+            - **`NexusTV-iOS-TrollStore-SelfSigned.tipa`**：**TrollStore 2（巨魔商店）** 免签永久直装版
+            - **自签证书与摘要**：`nexustv-ios-selfsign.crt`、`SHA256SUMS-iOS.txt`
+
+            ### 🪟 Windows & 🤖 Android / Android TV
+            - **`NexusTV-Windows-x64-Portable.exe`**：Windows 10/11 64 位独立免安装单文件版
+            - **`NexusTV-Android-Universal-Signed.apk`**：Android 手机横竖屏 + 32/64 位智能电视/机顶盒全架构通用签名版
+          files: dist-release/*

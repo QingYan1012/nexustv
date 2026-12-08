@@ -234,9 +234,15 @@ export const SettingsPage: React.FC = () => {
     { label: '每条线路最大重试次数', text: `${playerSettings.maxRetriesPerRoute} 次`, min: 1, max: LIMITS.RETRY_MAX_COUNT, step: 1, val: playerSettings.maxRetriesPerRoute, set: (v: number) => updatePlayerSettings({ maxRetriesPerRoute: v }) },
   ];
 
-  const handleExport = () => {
-    const url = URL.createObjectURL(new Blob([exportBackupJson()], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: `nexustv-backup-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  const handleExport = async () => {
+    const fname = `nexustv-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([exportBackupJson()], { type: 'application/json' });
+    const file = typeof File !== 'undefined' ? new File([blob], fname, { type: 'application/json' }) : null;
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: fname }); setMsg('已通过系统面板分享导出'); return; } catch { /* fallback */ }
+    }
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: fname }).click();
     URL.revokeObjectURL(url);
     setMsg('备份文件已导出');
   };

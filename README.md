@@ -1,21 +1,26 @@
 # NexusTV
 
-跨平台超轻量 IPTV 与官方直播聚合客户端（**Tauri v2 + Rust + React 19 + TypeScript + Tailwind CSS v4 + HLS.js**），全面覆盖 **Windows 桌面端**、**Android 手机端（横屏 / 竖屏自适应）** 与 **Android TV 电视 / 机顶盒大屏端（32 位 `armeabi-v7a` & 64 位 `arm64-v8a` 通用）**。
+跨平台超轻量 IPTV 与官方直播聚合客户端（**Tauri v2 + Rust + React 19 + TypeScript + Tailwind CSS v4 + HLS.js**），全面覆盖 **Windows 桌面端**、**Linux 桌面端（x64 自签 `.AppImage` / `.deb` / `.rpm`）**、**iOS 移动端（iPhone / iPad 真机 `arm64` 自签 `.ipa` & 巨魔 `.tipa`）**、**Android 手机端（横屏 / 竖屏自适应）** 与 **Android TV 电视 / 机顶盒大屏端（32 位 `armeabi-v7a` & 64 位 `arm64-v8a` 通用）**。
 
-客户端默认深度联动全自动 7×24h 直播源与电子节目单源仓库 👉 **[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**，开箱即享 **24,000+ 条 2-Hop 测活直播线路** 与 **39 路全网聚合 EPG 电子节目单（110,000+ 条节目预告）**。
+客户端默认深度联动全自动 7×24h 直播源与电子节目单源仓库 👉 **[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**，开箱即享 **27,000+ 条 2-Hop 测活直播线路** 与 **全网聚合 EPG 电子节目单（110,000+ 条节目预告）**。
 
-## 📥 编译成品一键下载（GitHub Releases）
+## 📥 编译成品一键下载（GitHub Releases · 全端自签版）
 
-- 🚀 **最新发布页（`v0.4.0`）**：https://github.com/QingYan1012/nexustv/releases/latest
-- 🪟 **Windows 10/11 64 位独立免安装单文件版 (`.exe`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.4.0/NexusTV-Windows-x64-Portable.exe
-- 🤖 **Android 全架构通用签名版 (`.apk`，手机横竖屏 + 32/64 位智能电视/机顶盒 + 模拟器)**：https://github.com/QingYan1012/nexustv/releases/download/v0.4.0/NexusTV-Android-Universal-Signed.apk
+- 🚀 **最新发布页（`v0.5.0`）**：https://github.com/QingYan1012/nexustv/releases/latest
+- 🐧 **Linux 64 位免安装通用自签版 (`.AppImage`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.AppImage
+- 🐧 **Linux Ubuntu / Debian / Mint / Deepin / UOS 内嵌 GPG 自签版 (`.deb`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.deb
+- 🐧 **Linux Fedora / RHEL / Rocky / openSUSE 内嵌 GPG 自签版 (`.rpm`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.rpm
+- 🍎 **iOS (iPhone / iPad `arm64`) 通用自签版 (`.ipa`，支持 AltStore / SideStore / Sideloadly / 爱思助手 / 越狱直装)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-iOS-arm64-SelfSigned.ipa
+- 🍎 **iOS TrollStore 2（巨魔商店）免签永久直装版 (`.tipa`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-iOS-TrollStore-SelfSigned.tipa
+- 🪟 **Windows 10/11 64 位独立免安装单文件版 (`.exe`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Windows-x64-Portable.exe
+- 🤖 **Android 全架构通用签名版 (`.apk`，手机横竖屏 + 32/64 位智能电视/机顶盒 + 模拟器)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Android-Universal-Signed.apk
 
 ---
 
 ## 一、配套自动化直播源与 EPG 源仓库
 
 - 📦 **源仓库主页**：https://github.com/QingYan1012/streamtv-sources
-- ⏱️ **自动更新机制**：每 **2 小时** 全网搜寻 GitHub / GitLab / Codeberg / Gist / TVBox / 公开索引页直播源与 XMLTV 电子节目单，择优保留前 **300 个高产公开源**，经异步 **2-Hop 真实媒体分片测活**后分流打包并自动刷新 CDN。
+- ⏱️ **自动更新机制**：每 **6 小时** 全网搜寻 GitHub / GitLab / Codeberg / Gist / TVBox / 公开索引页直播源与 XMLTV 电子节目单，择优保留前 **300 个高产公开源**，经异步 **2-Hop 真实媒体分片测活**后分流打包并自动刷新 CDN。
 - 📊 **实时状态元数据 (`status.json`)**：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/status.json`
 
 ### 1. 直播订阅源直链汇总（支持 M3U & TXT 格式）
@@ -52,6 +57,8 @@
 - **央视频客户端内嵌直连**：PC 端（Tauri 多视口子窗口）与 Android 端（原生内嵌 WebView 视频层）均支持在客户端界面内直接观看 **59 个央视 / CGTN / 卫视官方高清流**，突破 `CSP frame-ancestors` 限制，支持 **「纯净画面 / 原版扫码登录（解锁 4K/8K）」** 一键切换及直播频道页一键联动直达。
 - **全平台深度交互优化**：
   - **Windows 桌面端**：独立单文件免安装 `.exe`（~4.2 MB），分组栏支持**鼠标滚轮横向直滑、按住拖拽平移、左右翻页按钮与一键多行展开**，内置多实例 WebView2 目录自动互斥分流、快捷键 `/` 秒搜与外部 `mpv` 播放器联动。
+  - **Linux 桌面端（GPG + X.509 自签）**：提供 `.AppImage` / `.deb`（内嵌 `_gpgorigin` 自签）/ `.rpm`（内嵌 `rpmsign` 自签），自动检测 Wayland / NVIDIA 驱动注入 WebKitGTK DMABUF 防黑屏保护，内置 `mpv` / `celluloid` / `vlc` 多后端自动发现与 GStreamer 全格式解码依赖声明。
+  - **iOS 移动端（iPhone / iPad 真机自签）**：采用 Apple 原生硬件加速 HLS 解码 + Objective-C 原生双 `WKWebView` 桥接层（客户端内直连 59 路央视频 + 扫码登录 4K/8K），全面支持 **AirPlay 隔空播放、WebKit 画中画 (PiP)、防自动锁屏、灵动岛/横竖屏安全区、系统文件分享面板备份导出、HTTP 明文直播流 ATS 放行与局域网 DLNA 投屏**，提供 `ldid` + X.509 自签 `.ipa` 与巨魔 `.tipa` 双格式。
   - **Android 手机端（横屏 + 竖屏）**：竖屏单手即点即播 + 20 路底部抽屉（央视频页面视频置顶悬浮选台），横屏自动切换 60px 精简侧栏 + 左右双栏实时预览座舱，支持左半屏亮度/右半屏音量/上下划台触控手势与一键横竖屏切换。
   - **Android TV / 机顶盒端**：自动识别 Leanback TV 设备进入 10-foot 遥控器空间焦点模式，支持遥控器 **上下键极速换台、左右键循环秒切 20 条线路、数字键 `0–9` 频道号直达**，同时打包 `arm64-v8a` / `armeabi-v7a` / `x86_64` 三架构原生库。
 - **列式压缩 EPG 引擎与扩展能力**：CSR TypedArray 列式内存索引 + 二分查找毫秒级匹配 11 万条节目单，支持 7 天时移回看（`default` / `append` / `shift` / `flussonic`）、DLNA 局域网投屏、SHA-256 PIN 应用锁与 JSON 配置备份导入导出。
@@ -86,6 +93,31 @@ pwsh -ExecutionPolicy Bypass -File scripts/build-pc.ps1
 # 输出至 src-tauri/gen/android/app/build/outputs/apk/universal/release/nexustv-universal-signed.apk
 pwsh -ExecutionPolicy Bypass -File scripts/build-android.ps1
 ```
+
+### 4. Linux 桌面端打包与密码学自签（`.deb` / `.rpm` / `.AppImage`）
+
+```bash
+# 一键安装依赖、编译打包并生成 RSA-4096 GPG + X.509 自签包（输出至 release-artifacts/linux/）
+bash scripts/build-linux.sh --install-deps
+
+# 客户端验签示例
+gpg --import nexustv-linux-selfsign-pubkey.asc
+gpg --verify SHA256SUMS-Linux.txt.asc SHA256SUMS-Linux.txt
+```
+
+### 5. iOS 真机打包与自签（`.ipa` / 巨魔 `.tipa`）
+
+```bash
+# macOS + Xcode 环境免付费开发者账号一键编译 arm64 真机包并完成 ldid + X.509 自签（输出至 release-artifacts/ios/）
+bash scripts/build-ios.sh
+
+# 也支持对已有 .app / .ipa 使用个人/企业 .p12 + .mobileprovision 自定义重签
+IOS_P12_BASE64="..." IOS_P12_PASSWORD="..." IOS_MOBILEPROVISION_BASE64="..." \
+  bash scripts/sign-ios.sh release-artifacts/ios/NexusTV-iOS-arm64-SelfSigned.ipa
+```
+- **iOS 安装方式**：
+  - **TrollStore 2（巨魔商店）**：下载 `NexusTV-iOS-TrollStore-SelfSigned.tipa`，分享至 TrollStore 一键免签永久安装。
+  - **未越狱普通设备（AltStore / SideStore / Sideloadly / 爱思助手）**：导入 `NexusTV-iOS-arm64-SelfSigned.ipa`，使用个人免费 Apple ID 自动重签安装（首次打开前往「设置 → 通用 → VPN 与设备管理」信任证书即可）。
 
 ---
 

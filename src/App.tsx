@@ -18,14 +18,11 @@ export function App() {
     getMergedChannels, playChannel, setActiveTab, setCommandPaletteOpen, setFullscreenPlayer, setOfficialFullscreen, updatePlayerSettings,
   } = useAppStore(
     useShallow((s) => ({
-      activeTab: s.activeTab, theme: s.theme, tvMode: s.tvMode,
-      isFullscreenPlayer: s.isFullscreenPlayer, officialFullscreen: s.officialFullscreen, commandPaletteOpen: s.commandPaletteOpen,
-      activeRoute: s.activeRoute, playerSettings: s.playerSettings,
-      hydrateLargeData: s.hydrateLargeData, detectNetworkRegion: s.detectNetworkRegion,
-      runHealthProbe: s.runHealthProbe, runDueSilentRefreshes: s.runDueSilentRefreshes,
-      getMergedChannels: s.getMergedChannels, playChannel: s.playChannel,
-      setActiveTab: s.setActiveTab, setCommandPaletteOpen: s.setCommandPaletteOpen,
-      setFullscreenPlayer: s.setFullscreenPlayer, setOfficialFullscreen: s.setOfficialFullscreen, updatePlayerSettings: s.updatePlayerSettings,
+      activeTab: s.activeTab, theme: s.theme, tvMode: s.tvMode, isFullscreenPlayer: s.isFullscreenPlayer, officialFullscreen: s.officialFullscreen,
+      commandPaletteOpen: s.commandPaletteOpen, activeRoute: s.activeRoute, playerSettings: s.playerSettings, hydrateLargeData: s.hydrateLargeData,
+      detectNetworkRegion: s.detectNetworkRegion, runHealthProbe: s.runHealthProbe, runDueSilentRefreshes: s.runDueSilentRefreshes, getMergedChannels: s.getMergedChannels,
+      playChannel: s.playChannel, setActiveTab: s.setActiveTab, setCommandPaletteOpen: s.setCommandPaletteOpen, setFullscreenPlayer: s.setFullscreenPlayer,
+      setOfficialFullscreen: s.setOfficialFullscreen, updatePlayerSettings: s.updatePlayerSettings,
     })),
   );
 
@@ -86,28 +83,13 @@ export function App() {
         setNumBuffer(nextBuf);
         if (numTimerRef.current) window.clearTimeout(numTimerRef.current);
         numTimerRef.current = window.setTimeout(() => commitNumericChannel(nextBuf), 900);
-        return;
-      }
-      if (e.key === 'Enter' && numBuffer) {
+      } else if (e.key === 'Enter' && numBuffer) {
         e.preventDefault();
         if (numTimerRef.current) window.clearTimeout(numTimerRef.current);
         commitNumericChannel(numBuffer);
-        return;
-      }
-      if (e.key.toLowerCase() === 'm' && activeRoute) {
-        e.preventDefault();
-        updatePlayerSettings({ muted: !playerSettings.muted });
-        return;
-      }
-      if (e.key.toLowerCase() === 'f' && activeRoute) {
-        e.preventDefault();
-        setFullscreenPlayer(!isFullscreenPlayer);
-        return;
-      }
-      if (tvMode && !isFullscreenPlayer && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        e.preventDefault();
-        moveSpatialFocus(e.key);
-      }
+      } else if (e.key.toLowerCase() === 'm' && activeRoute) { e.preventDefault(); updatePlayerSettings({ muted: !playerSettings.muted }); }
+      else if (e.key.toLowerCase() === 'f' && activeRoute) { e.preventDefault(); setFullscreenPlayer(!isFullscreenPlayer); }
+      else if (tvMode && !isFullscreenPlayer && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moveSpatialFocus(e.key); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
