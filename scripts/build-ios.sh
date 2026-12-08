@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 # NexusTV iOS arm64 Builder + Native WKWebView Bridge Injector + Self-Signer
-# Compiles Tauri v2 iOS app for physical arm64 iPhone/iPad without requiring a paid Apple Developer account,
-# injects NexusIOSBridge.m, opaque AppIcons, and ATS/DLNA Info.plist keys, and produces self-signed .ipa & .tipa.
+# Prebuilds Rust aarch64-apple-ios staticlib directly via Cargo (no cli-options-server daemon required),
+# compiles the Xcode arm64 iOS .app bundle unsigned (no paid Apple Developer account required),
+# and runs cryptographic ldid + X.509 self-signing to produce .ipa and TrollStore .tipa bundles.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-
-# Ensure Xcode Run Script phases (which sanitize PATH to /usr/local/bin:/usr/bin:/bin) can locate node/npm/cargo/rustc
-if [[ -n "${CI:-}" ]]; then
-  sudo mkdir -p /usr/local/bin
-  for tool in node npm npx cargo rustc rustup; do
-    if bin_path="$(command -v "$tool" 2>/dev/null)" && [[ -n "$bin_path" ]] && [[ ! -e "/usr/local/bin/$tool" ]]; then
-      sudo ln -sf "$bin_path" "/usr/local/bin/$tool" || true
-    fi
-  done
-fi
 
 echo "[build-ios] Ensuring Rust aarch64-apple-ios target is installed..."
 rustup target add aarch64-apple-ios
@@ -31,14 +22,58 @@ fi
 
 APPLE_DIR="$ROOT_DIR/src-tauri/gen/apple"
 
-# 1. Sync opaque iOS AppIcon PNGs into Assets.xcassets
+# 1. Prebuild Rust staticlib for physical arm64 iOS devices
+export SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
+export IPHONEOS_DEPLOYMENT_TARGET="14.0"
+echo "[build-ios] Compiling Rust staticlib (aarch64-apple-ios --release) with SDKROOT=$SDKROOT..."
+cargo build --manifest-path "$ROOT_DIR/src-tauri/Cargo.toml" --target aarch64-apple-ios --release --lib
+
+STATIC_LIB="$ROOT_DIR/src-tauri/target/aarch64-apple-ios/release/libnexustv_lib.a"
+if [[ ! -f "$STATIC_LIB" ]]; then
+  echo "[build-ios] ERROR: Rust staticlib not found at $STATIC_LIB" >&2
+  exit 1
+fi
+
+# Stage staticlib into all Externals/<arch>/<config>/libapp.a paths expected by Tauri Xcode project
+for cfg_dir in release Release debug Debug; do
+  mkdir -p "$APPLE_DIR/Externals/arm64/$cfg_dir"
+  cp -f "$STATIC_LIB" "$APPLE_DIR/Externals/arm64/$cfg_dir/libapp.a"
+done
+
+# Also inspect project.pbxproj for any custom lib*.a filename and neutralize tauri ios xcode-script IPC check
+XCODEPROJ="$(find "$APPLE_DIR" -maxdepth 1 -name '*.xcodeproj' | head -n 1)"
+python3 - "$XCODEPROJ/project.pbxproj" "$APPLE_DIR" "$STATIC_LIB" <<'PY'
+import pathlib, re, shutil, sys
+pbx_path = pathlib.Path(sys.argv[1])
+apple_dir = pathlib.Path(sys.argv[2])
+static_lib = pathlib.Path(sys.argv[3])
+txt = pbx_path.read_text(encoding="utf-8")
+
+# Copy staticlib to any lib*.a name referenced inside Externals/
+for lib_name in set(re.findall(r"lib[A-Za-z0-9_]+\.a", txt)):
+    for cfg in ("release", "Release", "debug", "Debug"):
+        dst = apple_dir / "Externals" / "arm64" / cfg / lib_name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(static_lib, dst)
+
+# Replace `npm run -- tauri ios xcode-script ...` in Run Script phase with prebuilt verification
+patched = re.sub(
+    r"npm run -- tauri ios xcode-script[^\"]*",
+    "echo '[NexusTV] Using prebuilt Rust aarch64-apple-ios staticlib'",
+    txt,
+)
+pbx_path.write_text(patched, encoding="utf-8")
+print(f"[build-ios] Patched {pbx_path} Run Script phase for prebuilt staticlib")
+PY
+
+# 2. Sync opaque 24-bit RGB iOS AppIcon PNGs into Assets.xcassets
 APPICON_DIR="$(find "$APPLE_DIR" -type d -name 'AppIcon.appiconset' | head -n 1 || true)"
 if [[ -n "$APPICON_DIR" ]] && [[ -d "$ROOT_DIR/src-tauri/icons/ios" ]]; then
   cp -f "$ROOT_DIR/src-tauri/icons/ios/"*.png "$APPICON_DIR/"
   echo "[build-ios] Synced opaque iOS AppIcons into $APPICON_DIR"
 fi
 
-# 2. Inject NexusIOSBridge.m into Tauri's Objective-C++ main.mm entry unit (prevents ld64 staticlib +load stripping)
+# 3. Inject NexusIOSBridge.m into Tauri's Objective-C++ main.mm entry unit
 MAIN_MM="$(find "$APPLE_DIR/Sources" -type f \( -name 'main.mm' -o -name 'main.m' \) | head -n 1 || true)"
 if [[ -n "$MAIN_MM" ]]; then
   MAIN_DIR="$(dirname "$MAIN_MM")"
@@ -49,7 +84,7 @@ if [[ -n "$MAIN_MM" ]]; then
   fi
 fi
 
-# 3. Ensure ATS HTTP IPTV streaming, Local Network DLNA, Background Audio & Full Orientations in Info.plist
+# 4. Patch ATS HTTP IPTV streaming, Local Network DLNA, Background Audio & Multitasking into Info.plist
 while IFS= read -r -d '' PLIST; do
   /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName NexusTV" "$PLIST" 2>/dev/null || \
     /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string NexusTV" "$PLIST"
@@ -68,17 +103,24 @@ while IFS= read -r -d '' PLIST; do
   echo "[build-ios] Patched ATS/DLNA/BackgroundAudio Info.plist: $PLIST"
 done < <(find "$APPLE_DIR" -maxdepth 4 -name 'Info.plist' -print0)
 
-# 4. Discover Xcode project & iOS scheme and compile unsigned Release arm64 .app
-XCODEPROJ="$(find "$APPLE_DIR" -maxdepth 1 -name '*.xcodeproj' | head -n 1)"
-SCHEME="$(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c "import json,sys; s=json.load(sys.stdin)['project']['schemes']; print(next((x for x in s if 'iOS' in x), s[0]))")"
+# 5. Detect exact Xcode scheme & release configuration name (Tauri XcodeGen uses lowercase 'release')
+read -r SCHEME REL_CFG < <(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c "
+import json, sys
+p = json.load(sys.stdin)['project']
+schemes = p.get('schemes', [])
+cfgs = p.get('configurations', ['Release'])
+sc = next((x for x in schemes if 'iOS' in x), schemes[0])
+rc = next((c for c in cfgs if c.lower() == 'release'), cfgs[0])
+print(sc, rc)
+")
 DERIVED_DIR="$ROOT_DIR/src-tauri/target/ios-derived"
 
-echo "[build-ios] Compiling iOS arm64 Release via Xcode ($XCODEPROJ / scheme=$SCHEME)..."
+echo "[build-ios] Compiling iOS arm64 app via Xcode (scheme=$SCHEME, configuration=$REL_CFG)..."
 xcodebuild \
   -project "$XCODEPROJ" \
   -scheme "$SCHEME" \
   -sdk iphoneos \
-  -configuration Release \
+  -configuration "$REL_CFG" \
   -arch arm64 \
   -derivedDataPath "$DERIVED_DIR" \
   CODE_SIGN_IDENTITY="" \
@@ -86,11 +128,12 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   DEVELOPMENT_TEAM="" \
   COMPILER_INDEX_STORE_ENABLE=NO \
+  OTHER_LDFLAGS='$(inherited) -framework WebKit -framework UIKit -framework Foundation' \
   build
 
-APP_PATH="$(find "$DERIVED_DIR/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+APP_PATH="$(find "$DERIVED_DIR/Build/Products" -maxdepth 2 -name '*.app' | head -n 1 || true)"
 if [[ -z "$APP_PATH" ]]; then
-  echo "[build-ios] ERROR: Compiled .app not found in $DERIVED_DIR/Build/Products/Release-iphoneos" >&2
+  echo "[build-ios] ERROR: Compiled .app not found under $DERIVED_DIR/Build/Products" >&2
   exit 1
 fi
 
