@@ -13,6 +13,7 @@ export interface EpgIndex {
 const EMPTY: EpgProgram[] = [];
 const HM_TABLE = Array.from({ length: 1440 }, (_, m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 let [tzBucket, tzOffsetMs, lastHmEpoch, lastHmVal, lastNowMs, lastNowSec] = [-1, 0, -1, '00:00', -1, 0];
+let [cachedIdx, routeGrpCache]: [EpgIndex | null, WeakMap<object, number>] = [null, new WeakMap()];
 
 function unescapeXml(s: string): string {
   return s.indexOf('&') === -1
@@ -203,14 +204,14 @@ export function buildEpgIndex(programs: EpgProgram[]): EpgIndex {
 
 function resolveGroup(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId' | 'name'>): number {
   if (index.size === 0) return -1;
-  if (ch.tvgId) {
-    const direct = index.spans.get(ch.tvgId);
-    if (direct !== undefined) return direct;
-    const low = ch.tvgId.toLowerCase();
-    const byLow = index.spans.get(low) ?? index.spans.get(channelMergeKey(low));
-    if (byLow !== undefined) return byLow;
-  }
-  return index.spans.get(channelMergeKey(ch.name)) ?? -1;
+  if (index !== cachedIdx) { cachedIdx = index; routeGrpCache = new WeakMap(); }
+  const hit = routeGrpCache.get(ch);
+  if (hit !== undefined) return hit;
+  let g = -1;
+  if (ch.tvgId) g = index.spans.get(ch.tvgId) ?? index.spans.get(ch.tvgId.toLowerCase()) ?? index.spans.get(channelMergeKey(ch.tvgId.toLowerCase())) ?? -1;
+  if (g < 0) g = index.spans.get(channelMergeKey(ch.name)) ?? -1;
+  routeGrpCache.set(ch, g);
+  return g;
 }
 
 function buildRowObj(index: EpgIndex, row: number, nowMs: number): EpgProgram {
