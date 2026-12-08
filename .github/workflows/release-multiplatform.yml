@@ -60,7 +60,7 @@ jobs:
 
   build-ios-selfsigned:
     name: iOS arm64 Xcode Build & ldid/X.509 Self-Sign (.ipa / .tipa)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
