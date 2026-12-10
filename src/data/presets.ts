@@ -17,8 +17,9 @@ export const EPG_PRESETS: EpgPreset[] = [
 ].map(([label, url, tag]) => ({ label, url, tag }));
 
 export const STREAMTV_SOURCE_PRESETS: StreamTvPreset[] = ([
-  ['st-live', 'live', '正常频道总表', `${GCORE}/live.m3u`, STREAMTV_DEFAULT_EPG, '推荐'], ['st-hq', 'cn_hq', '国内高码率精选', `${GCORE}/playlists/cn_hq.m3u`, STREAMTV_DEFAULT_EPG, '高码'],
-  ['st-cctv', 'cn_cctv', '国内央视频道', `${GCORE}/playlists/cn_cctv.m3u`, STREAMTV_DEFAULT_EPG, '央视'], ['st-ipv4', 'cn_ipv4', '国内纯 IPv4 源', `${GCORE}/playlists/cn_ipv4.m3u`, STREAMTV_DEFAULT_EPG, 'IPv4'],
+  ['st-lite', 'cn_lite', '电视盒子秒开精选', `${GCORE}/playlists/cn_lite.m3u`, STREAMTV_DEFAULT_EPG, '秒开'], ['st-hq', 'cn_hq', '国内高码率精选', `${GCORE}/playlists/cn_hq.m3u`, STREAMTV_DEFAULT_EPG, '高码'],
+  ['st-live', 'live', '正常频道总表', `${GCORE}/live.m3u`, STREAMTV_DEFAULT_EPG, '推荐'], ['st-ipv4', 'cn_ipv4', '国内纯 IPv4 源', `${GCORE}/playlists/cn_ipv4.m3u`, STREAMTV_DEFAULT_EPG, 'IPv4'],
+  ['st-ipv6', 'cn_ipv6', '国内纯 IPv6 高速源', `${GCORE}/playlists/cn_ipv6.m3u`, STREAMTV_DEFAULT_EPG, 'IPv6'], ['st-cctv', 'cn_cctv', '国内央视频道', `${GCORE}/playlists/cn_cctv.m3u`, STREAMTV_DEFAULT_EPG, '央视'],
   ['st-zh', 'zh', '中文频道总汇', `${GCORE}/playlists/zh.m3u`, STREAMTV_DEFAULT_EPG, '中文'], ['st-cn', 'cn', '国内汇整源', `${GCORE}/playlists/cn.m3u`, STREAMTV_DEFAULT_EPG, '国内'],
   ['st-local', 'cn_local', '国内地方电视', `${GCORE}/playlists/cn_local.m3u`, STREAMTV_DEFAULT_EPG, '地方'], ['st-third', 'cn_third', '国内三方源', `${GCORE}/playlists/cn_third.m3u`, STREAMTV_DEFAULT_EPG, '三方'],
   ['st-en', 'en', '英语频道', `${RAW}/playlists/en.m3u`, 'https://epg.pw/xmltv/epg_US.xml.gz', 'EN'], ['st-ja', 'ja', '日语频道', `${RAW}/playlists/ja.m3u`, 'https://epg.pw/xmltv/epg_JP.xml.gz', 'JA'],

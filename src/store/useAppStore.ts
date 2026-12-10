@@ -1,11 +1,11 @@
 import { create } from 'zustand';
-import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS } from '../contracts';
+import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS, sanitizeMediaUrl } from '../contracts';
 import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '../data/demoData';
 import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_STATUS_URL } from '../data/presets';
 import type {
-  ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel,
-  NameCleanerRule, NavTab, NetworkRegion, PlayerSettings, PlaylistSource,
-  ScriptServiceItem, ThemeMode, WatchHistoryItem,
+  ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel, NameCleanerRule,
+  NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem,
+  SourceTier, ThemeMode, WatchHistoryItem,
 } from '../types/iptv';
 import { mergeChannels, normalizeStreamUrl } from '../utils/channelMerge';
 import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
@@ -13,33 +13,33 @@ import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackCh
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
 import { parseM3U } from '../utils/m3uParser';
 import { buildRegionMirrors, isRouteCompatibleWithRegion, resolveEffectiveRegion } from '../utils/networkEnv';
-import { fetchNativeOrWeb, isDevServerProxyAvailable, isTauriRuntime, probeUrlsBatchUnified, startScriptServiceNative, stopScriptServiceNative } from '../utils/tauriBridge';
+import { fetchNativeOrWeb, isDevServerProxyAvailable, isTauriRuntime, probeUrlsBatchUnified, startDvrUnified, startScriptServiceNative, stopDvrUnified, stopScriptServiceNative } from '../utils/tauriBridge';
 
 const STORAGE_KEY = 'nexustv_state_v3';
 const DEFAULT_FAVORITES = ['cctv-1', 'cctv-5', 'cgtn_doc', '4khdr超高清测试台'];
 const DEFAULT_HEADERS: GlobalHeadersConfig = { userAgent: '', customHeaders: '' };
 const DEFAULT_SETTINGS: PlayerSettings = {
   osdTimeoutSec: 5, osdOpacity: 0.78, showChannelNumbers: true, showGuidePreview: true,
-  enableLiveCardPreview: true, playbackSpeed: 1.0, volume: 0.8, muted: false, retryDelaySec: 5, maxRetriesPerRoute: 3,
+  enableLiveCardPreview: true, playbackSpeed: 1.0, volume: 0.8, muted: false,
+  retryDelaySec: 5, maxRetriesPerRoute: 3, fsrMode: 'off', udpxyBase: '',
 };
 const DEFAULT_SERVICES: ScriptServiceItem[] = [
   { id: 'svc-demo-proxy', name: '本地 IPTV 聚合代理服务', command: 'python', args: '-m http.server 35455', port: 35455, lanEnabled: false, running: false, playlistEndpoint: '/live.m3u' },
 ];
 const PERSIST_KEYS = [
   'theme', 'tvMode', 'sidebarCompact', 'liveViewMode', 'sources', 'favorites', 'hiddenGroups',
-  'preferredRouteByKey', 'cleanerRules', 'history', 'playerSettings', 'globalHeaders',
-  'scriptServices', 'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText', 'epgUpdatedAt',
+  'preferredRouteByKey', 'cleanerRules', 'history', 'playerSettings', 'globalHeaders', 'scriptServices',
+  'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText',
+  'epgUpdatedAt', 'scheduledRecordings',
 ] as const;
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
-
 function loadPersisted(): Record<string, unknown> {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<string, unknown>; } catch { return {}; }
 }
-
 function memoDeps<T>(compute: () => T, getDeps: () => unknown[]): () => T {
   let prev: unknown[] | null = null;
   let val!: T;
@@ -62,6 +62,7 @@ export interface AppStateData {
   networkRegion: NetworkRegion; detectedRegion: 'cn' | 'overseas'; verifyOnImport: boolean;
   pruneOfflineOnImport: boolean; importVerifyStatus: string | null; indexPagesText: string;
   epgUpdatedAt?: number; syncingAll: boolean; officialPid: string; officialFullscreen: boolean;
+  scheduledRecordings: ScheduledRecording[]; activeRecordingId: string | null; activeRecordingPath: string | null;
   discoverProgress: { running: boolean; stage: string; done: number; total: number; foundPlaylists: number; aliveRoutes: number } | null;
 }
 
@@ -69,17 +70,22 @@ export interface AppStore extends AppStateData {
   getEnabledChannels: () => ChannelRoute[]; getMergedChannels: () => MergedChannel[];
   getGroups: () => { name: string; count: number; hidden: boolean }[]; getEpgIndex: () => EpgIndex;
   getCurrentProgram: (ch: ChannelRoute) => EpgProgram | undefined; getProgramsForChannel: (ch: ChannelRoute) => EpgProgram[];
-  setActiveTab: (tab: NavTab) => void; openOfficialChannel: (pid: string, fullscreen?: boolean) => void; setOfficialFullscreen: (full: boolean) => void; setTheme: (theme: ThemeMode) => void; toggleTvMode: () => void; toggleSidebarCompact: () => void;
+  setActiveTab: (tab: NavTab) => void; openOfficialChannel: (pid: string, fullscreen?: boolean) => void; setOfficialFullscreen: (full: boolean) => void;
+  setTheme: (theme: ThemeMode) => void; toggleTvMode: () => void; toggleSidebarCompact: () => void;
   setLiveViewMode: (mode: LiveViewMode) => void; setCommandPaletteOpen: (open: boolean) => void; setNetworkRegion: (r: NetworkRegion) => void;
   setVerifyOnImport: (v: boolean) => void; setPruneOfflineOnImport: (v: boolean) => void; setIndexPagesText: (t: string) => void;
-  setSourceRefreshHours: (id: string, h: number) => void; detectNetworkRegion: () => Promise<void>;
-  runDueSilentRefreshes: () => Promise<void>; syncAllSourcesAndEpg: () => Promise<{ channels: number; epg: number }>; autoDiscoverOpenSources: () => Promise<void>;
+  setSourceRefreshHours: (id: string, h: number) => void; setSourceTier: (id: string, tier: SourceTier) => void;
+  detectNetworkRegion: () => Promise<void>; runDueSilentRefreshes: () => Promise<void>;
+  syncAllSourcesAndEpg: () => Promise<{ channels: number; epg: number }>; autoDiscoverOpenSources: () => Promise<void>;
   playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram, fullscreen?: boolean) => void;
+  playDirectUrl: (rawUrl: string, title?: string) => boolean;
   switchRoute: (channelKey: string, route: ChannelRoute) => void; cycleRoute: (step?: 1 | -1) => ChannelRoute | null;
   autoFailoverRoute: () => boolean; stopPlayback: () => void;
   setFullscreenPlayer: (full: boolean) => void; setIsPlaying: (playing: boolean) => void; zapChannel: (dir: 'next' | 'prev') => void;
+  toggleInstantRecording: () => Promise<string>; toggleScheduleRecording: (ch: MergedChannel, prog: EpgProgram) => boolean;
+  tickScheduledRecordings: (now?: number) => Promise<void>;
   toggleFavorite: (key: string) => void; toggleGroupHidden: (group: string) => void; toggleSourceEnabled: (id: string) => void; removeSource: (id: string) => void;
-  addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string }) => Promise<void>;
+  addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string; tier?: SourceTier }) => Promise<void>;
   addXtreamSource: (p: { name: string; host: string; username: string; password: string }) => Promise<void>;
   refreshSource: (id: string) => Promise<void>; refreshEpgFromUrl: (url: string) => Promise<number>; oneClickRefreshEpg: () => Promise<number>;
   hydrateLargeData: () => Promise<void>; runHealthProbe: (limit?: number) => Promise<void>; importSelectedIndexChannels: (chs: ChannelRoute[]) => void;
@@ -104,12 +110,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     timer = window.setTimeout(() => {
       timer = null;
       const s = get();
-      if (s.channels !== savedChRef) {
-        savedChRef = s.channels;
-        void packChannelsCompact(s.channels).then((blob) => idbSet('channels_gz', blob));
-      }
-      const snap = Object.fromEntries(PERSIST_KEYS.map((k) => [k, s[k]]));
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snap)); } catch { /* quota */ }
+      if (s.channels !== savedChRef) { savedChRef = s.channels; void packChannelsCompact(s.channels).then((blob) => idbSet('channels_gz', blob)); }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(PERSIST_KEYS.map((k) => [k, s[k]])))); } catch { /* quota */ }
     }, 350);
   };
 
@@ -117,21 +119,20 @@ export const useAppStore = create<AppStore>((set, get) => {
     const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
     const ua = get().globalHeaders.userAgent || undefined;
     let lastErr: unknown;
-    for (const c of buildRegionMirrors(url, region)) {
-      try { return await fetchNativeOrWeb(c, ua); } catch (e) { lastErr = e; }
-    }
+    for (const c of buildRegionMirrors(url, region)) { try { return await fetchNativeOrWeb(c, ua); } catch (e) { lastErr = e; } }
     throw lastErr ?? new Error('无法拉取远程订阅');
   };
 
   const verifyRoutes = async (raw: ChannelRoute[], label: string, maxVerify = LIMITS.MAX_VERIFY_ON_IMPORT): Promise<ChannelRoute[]> => {
     const { networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport, globalHeaders } = get();
     const region = resolveEffectiveRegion(networkRegion, detectedRegion);
-    const compat = pruneOfflineOnImport ? raw.filter((c) => isRouteCompatibleWithRegion(c.url, region)) : raw;
+    const compat = pruneOfflineOnImport ? raw.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || c.sourceTier === 1 || isRouteCompatibleWithRegion(c.url, region)) : raw;
     if (!verifyOnImport || !compat.length) return compat;
     const head = Math.min(compat.length, maxVerify);
     set({ importVerifyStatus: `${label} 批量测活 (0/${head})...` });
-    const outcomes = await probeUrlsBatchUnified(compat.slice(0, head).map((r) => r.url), globalHeaders.userAgent || 'NexusTV/0.3.0', LIMITS.PROBE_CONCURRENCY);
+    const outcomes = await probeUrlsBatchUnified(compat.slice(0, head).map((r) => r.url), globalHeaders.userAgent || 'NexusTV/0.6.0', LIMITS.PROBE_CONCURRENCY);
     const updated = compat.map((r, i) => {
+      if (/^(udp|rtp):\/\//i.test(r.url)) return r;
       const o = i < head ? outcomes[i] : undefined;
       return !o || o.skipped ? r : { ...r, health: (o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline') as ChannelRoute['health'], latencyMs: o.latencyMs };
     });
@@ -140,17 +141,18 @@ export const useAppStore = create<AppStore>((set, get) => {
     return pruned.length ? pruned : updated;
   };
 
-  const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string, urlHint?: string) => {
-    const parsed = parseM3U(content, id, title);
+  const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string, urlHint?: string, tier?: SourceTier) => {
+    const effTier = tier ?? get().sources.find((x) => x.id === id)?.tier ?? 2;
+    const parsed = parseM3U(content, id, title, effTier);
     if (!parsed.channels.length) throw new Error('未解析到有效频道，请检查 M3U/TXT 格式');
-    const preVerified = Boolean(urlHint && /QingYan1012\/streamtv-sources/i.test(urlHint));
+    const preVerified = effTier === 1 || Boolean(urlHint && /QingYan1012\/streamtv-sources/i.test(urlHint));
     const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
     const finalCh = preVerified
-      ? (get().pruneOfflineOnImport ? parsed.channels.filter((c) => isRouteCompatibleWithRegion(c.url, region)) : parsed.channels)
+      ? (get().pruneOfflineOnImport && effTier !== 1 ? parsed.channels.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || isRouteCompatibleWithRegion(c.url, region)) : parsed.channels)
       : await verifyRoutes(parsed.channels, `「${title}」`);
     const finalEpg = epgHint?.trim() || parsed.epgUrl;
     set((s) => ({
-      sources: s.sources.map((x) => (x.id === id ? { ...x, epgUrl: x.epgUrl || finalEpg, channelCount: (finalCh.length || parsed.channels.length), lastUpdated: Date.now(), status: 'ready', errorMessage: undefined } : x)),
+      sources: s.sources.map((x) => (x.id === id ? { ...x, tier: effTier, epgUrl: x.epgUrl || finalEpg, channelCount: (finalCh.length || parsed.channels.length), lastUpdated: Date.now(), status: 'ready', errorMessage: undefined } : x)),
       channels: [...s.channels.filter((c) => c.sourceId !== id), ...(finalCh.length ? finalCh : parsed.channels)],
     }));
     persistNow();
@@ -158,8 +160,8 @@ export const useAppStore = create<AppStore>((set, get) => {
   };
 
   const getEnabledChannels = memoDeps(() => {
-    const ids = new Set(get().sources.filter((s) => s.enabled).map((s) => s.id));
-    return get().channels.filter((c) => ids.has(c.sourceId));
+    const tierMap = new Map(get().sources.filter((s) => s.enabled).map((s) => [s.id, s.tier ?? 2]));
+    return get().channels.filter((c) => tierMap.has(c.sourceId)).map((c) => (c.sourceTier === tierMap.get(c.sourceId) ? c : { ...c, sourceTier: tierMap.get(c.sourceId) }));
   }, () => [get().sources, get().channels]);
 
   const getMergedChannels = memoDeps(
@@ -174,25 +176,23 @@ export const useAppStore = create<AppStore>((set, get) => {
     return Array.from(counts, ([name, count]) => ({ name, count, hidden: hidden.has(name) }));
   }, () => [getMergedChannels(), get().hiddenGroups]);
 
-  const autoTv = typeof window !== 'undefined' && (Boolean((window as { NexusAndroid?: { isTvDevice?: () => boolean } }).NexusAndroid?.isTvDevice?.()) || isTvUserAgent(navigator.userAgent));
+  const autoTv = typeof window !== 'undefined' && (Boolean(window.NexusAndroid?.isTvDevice?.()) || isTvUserAgent(navigator.userAgent));
 
   return {
-    activeTab: 'live', theme: init.theme ?? 'dark', tvMode: init.tvMode ?? autoTv,
-    sidebarCompact: init.sidebarCompact ?? false, liveViewMode: init.liveViewMode ?? 'merged',
-    commandPaletteOpen: false, sources: init.sources ?? DEMO_SOURCES,
-    channels: init.channels ?? DEMO_CHANNELS, epgIndex: DEMO_EPG_INDEX,
-    favorites: init.favorites ?? DEFAULT_FAVORITES, hiddenGroups: init.hiddenGroups ?? [],
-    preferredRouteByKey: init.preferredRouteByKey ?? {}, cleanerRules: init.cleanerRules ?? DEFAULT_CLEANER_RULES,
-    history: init.history ?? [], playerSettings: { ...DEFAULT_SETTINGS, ...(init.playerSettings ?? {}) },
-    globalHeaders: { ...DEFAULT_HEADERS, ...(init.globalHeaders ?? {}) },
+    activeTab: 'live', theme: init.theme ?? 'dark', tvMode: init.tvMode ?? autoTv, sidebarCompact: init.sidebarCompact ?? false,
+    liveViewMode: init.liveViewMode ?? 'merged', commandPaletteOpen: false, sources: init.sources ?? DEMO_SOURCES,
+    channels: init.channels ?? DEMO_CHANNELS, epgIndex: DEMO_EPG_INDEX, favorites: init.favorites ?? DEFAULT_FAVORITES,
+    hiddenGroups: init.hiddenGroups ?? [], preferredRouteByKey: init.preferredRouteByKey ?? {},
+    cleanerRules: init.cleanerRules ?? DEFAULT_CLEANER_RULES, history: init.history ?? [],
+    playerSettings: { ...DEFAULT_SETTINGS, ...(init.playerSettings ?? {}) }, globalHeaders: { ...DEFAULT_HEADERS, ...(init.globalHeaders ?? {}) },
     scriptServices: init.scriptServices ?? DEFAULT_SERVICES, pinHash: init.pinHash, pinSalt: init.pinSalt,
-    pinLocked: Boolean(init.pinHash), pinLockoutUntil: 0,
-    activeChannelKey: null, activeRoute: null, activeCatchupProgram: null, activePlayUrl: null,
-    isFullscreenPlayer: false, isPlaying: false, probing: false, probeProgress: { done: 0, total: 0 },
-    networkRegion: init.networkRegion ?? 'auto', detectedRegion: 'cn',
-    verifyOnImport: init.verifyOnImport ?? true, pruneOfflineOnImport: init.pruneOfflineOnImport ?? true,
+    pinLocked: Boolean(init.pinHash), pinLockoutUntil: 0, activeChannelKey: null, activeRoute: null,
+    activeCatchupProgram: null, activePlayUrl: null, isFullscreenPlayer: false, isPlaying: false,
+    probing: false, probeProgress: { done: 0, total: 0 }, networkRegion: init.networkRegion ?? 'auto',
+    detectedRegion: 'cn', verifyOnImport: init.verifyOnImport ?? true, pruneOfflineOnImport: init.pruneOfflineOnImport ?? true,
     importVerifyStatus: null, indexPagesText: init.indexPagesText ?? DEFAULT_INDEX_PAGES_TEXT,
-    epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, officialPid: '600001859', officialFullscreen: false, discoverProgress: null,
+    epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, officialPid: '600001859', officialFullscreen: false,
+    scheduledRecordings: init.scheduledRecordings ?? [], activeRecordingId: null, activeRecordingPath: null, discoverProgress: null,
 
     getEnabledChannels, getMergedChannels, getGroups,
     getEpgIndex: () => get().epgIndex,
@@ -212,18 +212,12 @@ export const useAppStore = create<AppStore>((set, get) => {
     setPruneOfflineOnImport: (pruneOfflineOnImport) => { set({ pruneOfflineOnImport }); persistNow(); },
     setIndexPagesText: (indexPagesText) => { set({ indexPagesText }); persistNow(); },
     setSourceRefreshHours: (id, h) => { set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, autoRefreshHours: clampNum(h, 0, 168, 6) } : x)) })); persistNow(); },
+    setSourceTier: (id, tier) => { set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, tier } : x)), channels: s.channels.map((c) => (c.sourceId === id ? { ...c, sourceTier: tier } : c)) })); persistNow(); },
 
     detectNetworkRegion: async () => {
       try {
-        if (isDevServerProxyAvailable()) {
-          const r = await fetch('/api/net-env');
-          if (r.ok) { set({ detectedRegion: ((await r.json()) as { region: 'cn' | 'overseas' }).region }); return; }
-        }
-        if (isTauriRuntime()) {
-          const [res] = await probeUrlsBatchUnified(['https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/README.md'], 'NexusTV/0.3.0', 1);
-          set({ detectedRegion: res?.ok && res.latencyMs < 900 ? 'overseas' : 'cn' });
-          return;
-        }
+        if (isDevServerProxyAvailable()) { const r = await fetch('/api/net-env'); if (r.ok) { set({ detectedRegion: ((await r.json()) as { region: 'cn' | 'overseas' }).region }); return; } }
+        if (isTauriRuntime()) { const [res] = await probeUrlsBatchUnified(['https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/README.md'], 'NexusTV/0.6.0', 1); set({ detectedRegion: res?.ok && res.latencyMs < 900 ? 'overseas' : 'cn' }); return; }
         set({ detectedRegion: /Shanghai|Chongqing|Harbin|Urumqi/i.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') ? 'cn' : 'overseas' });
       } catch { /* ignore */ }
     },
@@ -232,15 +226,10 @@ export const useAppStore = create<AppStore>((set, get) => {
       const now = Date.now();
       let refreshedAny = false;
       for (const src of get().sources) {
-        const isBootDemo = src.id.startsWith('src-demo-') && src.channelCount <= 20;
-        const isDue = src.autoRefreshHours > 0 && now - (src.lastUpdated ?? 0) >= src.autoRefreshHours * 3600_000;
-        if (src.enabled && src.url && src.status !== 'syncing' && (isBootDemo || isDue)) {
-          try { await get().refreshSource(src.id); refreshedAny = true; } catch { /* next tick */ }
-        }
+        const isDue = (src.id.startsWith('src-demo-') && src.channelCount <= 20) || (src.autoRefreshHours > 0 && now - (src.lastUpdated ?? 0) >= src.autoRefreshHours * 3600_000);
+        if (src.enabled && src.url && src.status !== 'syncing' && isDue) { try { await get().refreshSource(src.id); refreshedAny = true; } catch { /* next */ } }
       }
-      if (get().epgIndex.size <= 100 || now - (get().epgUpdatedAt ?? 0) >= 6 * 3600_000) {
-        try { await get().oneClickRefreshEpg(); } catch { /* next tick */ }
-      }
+      if (get().epgIndex.size <= 100 || now - (get().epgUpdatedAt ?? 0) >= 6 * 3600_000) { try { await get().oneClickRefreshEpg(); } catch { /* next */ } }
       if (refreshedAny) void get().runHealthProbe(60);
     },
 
@@ -264,7 +253,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       const playlistUrls = new Set<string>();
       const preFetched = new Map<string, string>();
       let scanned = 0;
-
       await Promise.allSettled(seeds.map(async (seed) => {
         try {
           const text = await fetchMirrored(seed);
@@ -275,24 +263,19 @@ export const useAppStore = create<AppStore>((set, get) => {
           set((s) => (s.discoverProgress ? { discoverProgress: { ...s.discoverProgress, done: scanned, foundPlaylists: playlistUrls.size } } : {}));
         }
       }));
-
       const [srcId, srcName] = ['src-auto-discovered', '全网自动历寻精选库'];
       const seen = new Set(get().channels.filter((c) => c.sourceId !== srcId).map((c) => normalizeStreamUrl(c.url)));
       const candidates: ChannelRoute[] = [];
       await Promise.allSettled(Array.from(playlistUrls).map(async (u) => {
-        for (const ch of parseM3U(preFetched.get(u) ?? (await fetchMirrored(u)), srcId, srcName).channels) {
+        for (const ch of parseM3U(preFetched.get(u) ?? (await fetchMirrored(u)), srcId, srcName, 3).channels) {
           const norm = normalizeStreamUrl(ch.url);
-          if (isRouteCompatibleWithRegion(ch.url, region) && !seen.has(norm)) {
-            seen.add(norm);
-            candidates.push({ ...ch, id: `${srcId}-${candidates.length + 1}` });
-          }
+          if (isRouteCompatibleWithRegion(ch.url, region) && !seen.has(norm)) { seen.add(norm); candidates.push({ ...ch, id: `${srcId}-${candidates.length + 1}` }); }
         }
       }));
-
       const slice = candidates.slice(0, LIMITS.MAX_VERIFY_ON_IMPORT);
       const alive = (await verifyRoutes(slice, '自动历寻')).filter((r) => r.health !== 'offline');
       if (alive.length > 0) {
-        const meta: PlaylistSource = { id: srcId, name: srcName, type: 'm3u_file', enabled: true, autoRefreshHours: 12, lastUpdated: Date.now(), channelCount: alive.length, status: 'ready' };
+        const meta: PlaylistSource = { id: srcId, name: srcName, type: 'm3u_file', tier: 3, enabled: true, autoRefreshHours: 12, lastUpdated: Date.now(), channelCount: alive.length, status: 'ready' };
         set((s) => ({ sources: s.sources.some((x) => x.id === srcId) ? s.sources.map((x) => (x.id === srcId ? meta : x)) : [meta, ...s.sources], channels: [...s.channels.filter((c) => c.sourceId !== srcId), ...alive] }));
         persistNow();
       }
@@ -308,6 +291,15 @@ export const useAppStore = create<AppStore>((set, get) => {
         history: [entry, ...s.history.filter((h) => h.channelKey !== merged.key)].slice(0, LIMITS.MAX_HISTORY_ITEMS),
       }));
       persistNow();
+    },
+
+    playDirectUrl: (rawUrl, title = '直连直播流') => {
+      const clean = sanitizeMediaUrl(rawUrl.split('$')[0]);
+      if (!clean) return false;
+      const route: ChannelRoute = { id: `direct-${Date.now()}`, sourceId: 'direct', sourceName: '剪贴板/扫码直连', sourceTier: 1, name: title, url: clean, group: '直连流', health: 'healthy' };
+      const merged: MergedChannel = { key: route.id, displayName: title, primary: route, routes: [route], qualities: [], logoCandidates: [], group: '直连流', isFavorite: false, searchKey: title.toLowerCase() };
+      get().playChannel(merged, route, undefined, true);
+      return true;
     },
 
     switchRoute: (key, route) => {
@@ -339,7 +331,6 @@ export const useAppStore = create<AppStore>((set, get) => {
     stopPlayback: () => set({ activeChannelKey: null, activeRoute: null, activeCatchupProgram: null, activePlayUrl: null, isFullscreenPlayer: false, isPlaying: false }),
     setFullscreenPlayer: (isFullscreenPlayer) => set({ isFullscreenPlayer }),
     setIsPlaying: (isPlaying) => set({ isPlaying }),
-
     zapChannel: (dir) => {
       const m = getMergedChannels();
       if (!m.length) return;
@@ -347,23 +338,69 @@ export const useAppStore = create<AppStore>((set, get) => {
       get().playChannel(m[cur === -1 ? 0 : (cur + (dir === 'next' ? 1 : -1) + m.length) % m.length]);
     },
 
+    toggleInstantRecording: async () => {
+      const { activeRecordingId, activeRoute, activePlayUrl } = get();
+      if (activeRecordingId) {
+        const info = await stopDvrUnified(activeRecordingId);
+        set({ activeRecordingId: null, activeRecordingPath: null });
+        return info?.path ? `录像已保存：${info.path}` : '已停止录像';
+      }
+      if (!activeRoute || !activePlayUrl) return '无正在播放的直播流';
+      const id = `dvr-${Date.now()}`;
+      const info = await startDvrUnified(id, activeRoute.name, activePlayUrl);
+      set({ activeRecordingId: id, activeRecordingPath: info.path });
+      return `开始录制 → ${info.path}`;
+    },
+
+    toggleScheduleRecording: (ch, prog) => {
+      const id = `${ch.key}-${prog.start}`;
+      const exists = get().scheduledRecordings.some((r) => r.id === id);
+      set((s) => ({
+        scheduledRecordings: exists
+          ? s.scheduledRecordings.filter((r) => r.id !== id)
+          : [...s.scheduledRecordings, { id, channelKey: ch.key, channelName: ch.displayName, url: ch.primary.url, title: prog.title, start: prog.start, end: prog.end, status: 'pending' }],
+      }));
+      persistNow();
+      return !exists;
+    },
+
+    tickScheduledRecordings: async (now = Date.now()) => {
+      const list = get().scheduledRecordings;
+      if (!list.length) return;
+      let changed = false;
+      const next: ScheduledRecording[] = [];
+      for (const r of list) {
+        if (r.status === 'pending' && now >= r.start && now < r.end) {
+          const info = await startDvrUnified(r.id, `${r.channelName}_${r.title}`, r.url).catch(() => null);
+          next.push({ ...r, status: 'recording', savedPath: info?.path });
+          changed = true;
+        } else if (r.status === 'recording' && now >= r.end) {
+          const info = await stopDvrUnified(r.id).catch(() => null);
+          next.push({ ...r, status: 'done', savedPath: info?.path ?? r.savedPath });
+          changed = true;
+        } else next.push(r);
+      }
+      if (changed) { set({ scheduledRecordings: next }); persistNow(); }
+    },
+
     toggleFavorite: (k) => { set((s) => ({ favorites: s.favorites.includes(k) ? s.favorites.filter((x) => x !== k) : [...s.favorites, k] })); persistNow(); },
     toggleGroupHidden: (g) => { set((s) => ({ hiddenGroups: s.hiddenGroups.includes(g) ? s.hiddenGroups.filter((x) => x !== g) : [...s.hiddenGroups, g] })); persistNow(); },
     toggleSourceEnabled: (id) => { set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, enabled: !x.enabled } : x)) })); persistNow(); },
     removeSource: (id) => { set((s) => ({ sources: s.sources.filter((x) => x.id !== id), channels: s.channels.filter((c) => c.sourceId !== id) })); persistNow(); },
 
-    addM3uSource: async ({ name, url, rawContent, epgUrl }) => {
+    addM3uSource: async ({ name, url, rawContent, epgUrl, tier }) => {
       const trimmedUrl = url?.trim();
       const existing = trimmedUrl ? get().sources.find((x) => x.url === trimmedUrl) : undefined;
       const id = existing?.id ?? `src-${Date.now()}`;
       const title = name.trim() || existing?.name || '自定义 M3U 订阅源';
+      const effTier: SourceTier = tier ?? existing?.tier ?? (/^(http:\/\/192\.168\.|http:\/\/10\.|http:\/\/172\.|udp:\/\/|rtp:\/\/)/i.test(trimmedUrl || rawContent || '') ? 1 : 2);
       set((s) => ({
         sources: existing
-          ? s.sources.map((x) => (x.id === id ? { ...x, name: title, status: 'syncing', errorMessage: undefined } : x))
-          : [{ id, name: title, type: rawContent ? 'm3u_file' : 'm3u_url', url: trimmedUrl, epgUrl: epgUrl?.trim(), enabled: true, autoRefreshHours: 6, channelCount: 0, status: 'syncing' }, ...s.sources],
+          ? s.sources.map((x) => (x.id === id ? { ...x, name: title, tier: effTier, status: 'syncing', errorMessage: undefined } : x))
+          : [{ id, name: title, type: rawContent ? 'm3u_file' : 'm3u_url', tier: effTier, url: trimmedUrl, epgUrl: epgUrl?.trim(), enabled: true, autoRefreshHours: 6, channelCount: 0, status: 'syncing' }, ...s.sources],
       }));
       try {
-        const finalEpg = await syncM3uContent(id, title, rawContent ?? (trimmedUrl ? await fetchMirrored(trimmedUrl) : ''), epgUrl, trimmedUrl);
+        const finalEpg = await syncM3uContent(id, title, rawContent ?? (trimmedUrl ? await fetchMirrored(trimmedUrl) : ''), epgUrl, trimmedUrl, effTier);
         if (finalEpg) void get().refreshEpgFromUrl(finalEpg).catch(() => 0);
       } catch (err) {
         set((s) => ({ importVerifyStatus: null, sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'error', errorMessage: err instanceof Error ? err.message : '同步失败' } : x)) }));
@@ -374,17 +411,16 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     addXtreamSource: async ({ name, host, username, password }) => {
       const [cleanHost, id, title] = [host.replace(/\/+$/g, ''), `xt-${Date.now()}`, name.trim() || 'Xtream 服务'];
-      set((s) => ({ sources: [{ id, name: title, type: 'xtream', xtreamHost: cleanHost, xtreamUsername: username, xtreamPassword: password, enabled: true, autoRefreshHours: 12, channelCount: 0, status: 'syncing' }, ...s.sources] }));
+      set((s) => ({ sources: [{ id, name: title, type: 'xtream', tier: 2, xtreamHost: cleanHost, xtreamUsername: username, xtreamPassword: password, enabled: true, autoRefreshHours: 12, channelCount: 0, status: 'syncing' }, ...s.sources] }));
       try {
         const base = `${cleanHost}/player_api.php?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
         const [catsTxt, stTxt] = await Promise.all([fetchNativeOrWeb(`${base}&action=get_live_categories`), fetchNativeOrWeb(`${base}&action=get_live_streams`)]);
         const catMap = new Map((JSON.parse(catsTxt) as Array<{ category_id: string; category_name: string }>).map((c) => [String(c.category_id), c.category_name]));
         const streams = JSON.parse(stTxt) as Array<{ stream_id: number; num?: number; name: string; stream_icon?: string; epg_channel_id?: string; category_id?: string; tv_archive?: number; tv_archive_duration?: number }>;
         const routes: ChannelRoute[] = streams.map((st, i) => ({
-          id: `${id}-xt-${st.stream_id ?? i}`, sourceId: id, sourceName: title, name: st.name || `频道 ${i + 1}`,
+          id: `${id}-xt-${st.stream_id ?? i}`, sourceId: id, sourceName: title, sourceTier: 2, name: st.name || `频道 ${i + 1}`,
           url: `${cleanHost}/live/${encodeURIComponent(username)}/${encodeURIComponent(password)}/${st.stream_id}.m3u8`,
-          tvgId: st.epg_channel_id || undefined, logo: st.stream_icon || undefined,
-          group: (st.category_id && catMap.get(String(st.category_id))) || 'Xtream 直播',
+          tvgId: st.epg_channel_id || undefined, logo: st.stream_icon || undefined, group: (st.category_id && catMap.get(String(st.category_id))) || 'Xtream 直播',
           channelNumber: st.num, catchup: st.tv_archive === 1 ? 'default' : undefined, catchupDays: st.tv_archive_duration, health: 'unknown',
         }));
         set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, channelCount: routes.length, lastUpdated: Date.now(), status: 'ready' } : x)), channels: [...s.channels, ...routes] }));
@@ -400,7 +436,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       const t = get().sources.find((s) => s.id === id);
       if (!t?.url) return;
       set((s) => ({ sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'syncing', errorMessage: undefined } : x)) }));
-      try { await syncM3uContent(id, t.name, await fetchMirrored(t.url), t.epgUrl, t.url); }
+      try { await syncM3uContent(id, t.name, await fetchMirrored(t.url), t.epgUrl, t.url, t.tier); }
       catch (err) { set((s) => ({ importVerifyStatus: null, sources: s.sources.map((x) => (x.id === id ? { ...x, status: 'error', errorMessage: err instanceof Error ? err.message : '刷新失败' } : x)) })); }
     },
 
@@ -412,37 +448,25 @@ export const useAppStore = create<AppStore>((set, get) => {
       for (const cand of candidates) {
         try {
           const parsed = parseXmltv(await fetchMirrored(cand)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS);
-          if (parsed.length > 0) {
-            batches.push(parsed);
-            if (parsed.length >= 2000 || batches.length >= 2) break;
-          }
+          if (parsed.length > 0) { batches.push(parsed); if (parsed.length >= 2000 || batches.length >= 2) break; }
         } catch (e) { lastErr = e; }
       }
       if (!batches.length && lastErr) throw lastErr;
       const merged = mergeEpgPrograms(batches);
-      if (merged.length > 0) {
-        set({ epgIndex: buildEpgIndex(merged), epgUpdatedAt: Date.now() });
-        void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob));
-        persistNow();
-      }
+      if (merged.length > 0) { set({ epgIndex: buildEpgIndex(merged), epgUpdatedAt: Date.now() }); void packEpgCompact(merged).then((blob) => idbSet('epg_gz', blob)); persistNow(); }
       return merged.length;
     },
 
     oneClickRefreshEpg: async () => {
       let dynamicUrls: string[] = [];
-      try {
-        const { epgPresets } = mergeRepoStatusIntoPresets(JSON.parse(await fetchMirrored(STREAMTV_STATUS_URL)));
-        dynamicUrls = epgPresets.map((e) => e.url);
-      } catch { /* fallback to local presets */ }
+      try { dynamicUrls = mergeRepoStatusIntoPresets(JSON.parse(await fetchMirrored(STREAMTV_STATUS_URL))).epgPresets.map((e) => e.url); } catch { /* fallback */ }
       const rawUrls = [...get().sources.filter((s) => s.enabled && s.epgUrl).flatMap((s) => s.epgUrl!.split(',')), ...dynamicUrls, ...EPG_PRESETS.map((p) => p.url)];
       const urls = Array.from(new Set(rawUrls.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u)))).slice(0, 8);
       const now = Date.now();
       const settled = await Promise.allSettled(urls.slice(0, 4).map(async (u) => parseXmltv(await fetchMirrored(u)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS)));
       const batches = settled.flatMap((r) => (r.status === 'fulfilled' && r.value.length > 0 ? [r.value] : []));
       if (!batches.length) {
-        for (const u of urls.slice(4)) {
-          try { const n = await get().refreshEpgFromUrl(u); if (n > 0) return n; } catch { /* next */ }
-        }
+        for (const u of urls.slice(4)) { try { const n = await get().refreshEpgFromUrl(u); if (n > 0) return n; } catch { /* next */ } }
         throw new Error('所有 EPG 节点暂不可用');
       }
       const merged = mergeEpgPrograms(batches);
@@ -463,15 +487,12 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     runHealthProbe: async (limit = 120) => {
       if (get().probing) return;
-      const targets = getEnabledChannels().slice(0, limit);
+      const targets = getEnabledChannels().filter((c) => /^https?:\/\//i.test(c.url)).slice(0, limit);
       if (!targets.length) return;
       set({ probing: true, probeProgress: { done: 0, total: targets.length } });
-      const outcomes = await probeUrlsBatchUnified(targets.map((t) => t.url), get().globalHeaders.userAgent || 'NexusTV/0.3.0', LIMITS.PROBE_CONCURRENCY);
+      const outcomes = await probeUrlsBatchUnified(targets.map((t) => t.url), get().globalHeaders.userAgent || 'NexusTV/0.6.0', LIMITS.PROBE_CONCURRENCY);
       const map = new Map<string, { health: ChannelRoute['health']; latencyMs: number }>();
-      targets.forEach((t, i) => {
-        const o = outcomes[i];
-        if (o && !o.skipped) map.set(t.id, { health: o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline', latencyMs: o.latencyMs });
-      });
+      targets.forEach((t, i) => { const o = outcomes[i]; if (o && !o.skipped) map.set(t.id, { health: o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline', latencyMs: o.latencyMs }); });
       set((s) => ({ probing: false, probeProgress: { done: targets.length, total: targets.length }, channels: map.size ? s.channels.map((c) => (map.has(c.id) ? { ...c, ...map.get(c.id)! } : c)) : s.channels }));
       if (map.size) persistNow();
     },
@@ -482,18 +503,15 @@ export const useAppStore = create<AppStore>((set, get) => {
       set((s) => {
         const ex = s.sources.find((x) => x.id === srcId);
         const seen = new Set(s.channels.filter((c) => c.sourceId === srcId).map((c) => normalizeStreamUrl(c.url)));
-        const fresh = selected.filter((c) => !seen.has(normalizeStreamUrl(c.url))).map((c, i) => ({ ...c, id: `${srcId}-${Date.now()}-${i}`, sourceId: srcId, sourceName: srcName }));
-        const meta: PlaylistSource = { id: srcId, name: srcName, type: 'm3u_file', enabled: true, autoRefreshHours: 0, lastUpdated: Date.now(), channelCount: (ex?.channelCount ?? 0) + fresh.length, status: 'ready' };
+        const fresh = selected.filter((c) => !seen.has(normalizeStreamUrl(c.url))).map((c, i) => ({ ...c, id: `${srcId}-${Date.now()}-${i}`, sourceId: srcId, sourceName: srcName, sourceTier: 2 as SourceTier }));
+        const meta: PlaylistSource = { id: srcId, name: srcName, type: 'm3u_file', tier: 2, enabled: true, autoRefreshHours: 0, lastUpdated: Date.now(), channelCount: (ex?.channelCount ?? 0) + fresh.length, status: 'ready' };
         return { sources: ex ? s.sources.map((x) => (x.id === srcId ? meta : x)) : [meta, ...s.sources], channels: [...s.channels, ...fresh] };
       });
       persistNow();
     },
 
     updateGlobalHeaders: (patch) => { set((s) => ({ globalHeaders: { ...s.globalHeaders, ...patch } })); persistNow(); },
-    addCleanerRule: (r) => {
-      const pattern = r.pattern.trim().slice(0, LIMITS.MAX_CLEANER_REGEX_LEN);
-      if (pattern) { set((s) => ({ cleanerRules: [...s.cleanerRules, { ...r, pattern, id: `rule-${Date.now()}` }] })); persistNow(); }
-    },
+    addCleanerRule: (r) => { const pattern = r.pattern.trim().slice(0, LIMITS.MAX_CLEANER_REGEX_LEN); if (pattern) { set((s) => ({ cleanerRules: [...s.cleanerRules, { ...r, pattern, id: `rule-${Date.now()}` }] })); persistNow(); } },
     toggleCleanerRule: (id) => { set((s) => ({ cleanerRules: s.cleanerRules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)) })); persistNow(); },
     removeCleanerRule: (id) => { set((s) => ({ cleanerRules: s.cleanerRules.filter((r) => r.id !== id) })); persistNow(); },
     updatePlayerSettings: (patch) => {
@@ -509,7 +527,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       persistNow();
     },
     addScriptService: (svc) => { set((s) => ({ scriptServices: [...s.scriptServices, { ...svc, id: `svc-${Date.now()}`, running: false }] })); persistNow(); },
-
     toggleScriptService: async (id) => {
       const t = get().scriptServices.find((x) => x.id === id);
       if (!t) return;
@@ -519,7 +536,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       persistNow();
     },
     removeScriptService: async (id) => { await stopScriptServiceNative(id); set((s) => ({ scriptServices: s.scriptServices.filter((x) => x.id !== id) })); persistNow(); },
-
     setPinLock: async (pin) => {
       if (!isValidPinFormat(pin)) throw new Error('PIN 格式无效');
       const buf = new Uint8Array(16);
@@ -531,43 +547,34 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
     clearPinLock: () => { pinFails = 0; set({ pinHash: undefined, pinSalt: undefined, pinLocked: false, pinLockoutUntil: 0 }); persistNow(); },
     lockApp: () => { if (get().pinHash) set({ pinLocked: true }); },
-
     unlockWithPin: async (pin) => {
       const { pinHash, pinSalt, pinLockoutUntil } = get();
       if (Date.now() < pinLockoutUntil) return false;
-      if (!pinHash || !pinSalt || (await sha256Hex(`${pinSalt}:${pin}`)) === pinHash) {
-        pinFails = 0;
-        set({ pinLocked: false, pinLockoutUntil: 0 });
-        return true;
-      }
+      if (!pinHash || !pinSalt || (await sha256Hex(`${pinSalt}:${pin}`)) === pinHash) { pinFails = 0; set({ pinLocked: false, pinLockoutUntil: 0 }); return true; }
       if (++pinFails >= LIMITS.PIN_MAX_ATTEMPTS) { pinFails = 0; set({ pinLockoutUntil: Date.now() + LIMITS.PIN_LOCKOUT_MS }); }
       return false;
     },
-
     exportBackupJson: () => {
       const s = get();
-      return JSON.stringify({ version: '0.4.0', exportedAt: Date.now(), sources: s.sources, favorites: s.favorites, hiddenGroups: s.hiddenGroups, cleanerRules: s.cleanerRules, playerSettings: s.playerSettings, globalHeaders: s.globalHeaders, scriptServices: s.scriptServices }, null, 2);
+      return JSON.stringify({ version: '0.6.0', exportedAt: Date.now(), sources: s.sources, favorites: s.favorites, hiddenGroups: s.hiddenGroups, cleanerRules: s.cleanerRules, playerSettings: s.playerSettings, globalHeaders: s.globalHeaders, scriptServices: s.scriptServices, scheduledRecordings: s.scheduledRecordings }, null, 2);
     },
-
     importBackupJson: (json) => {
       const d = JSON.parse(json);
       set((s) => ({
-        sources: Array.isArray(d.sources) ? d.sources : s.sources,
-        favorites: Array.isArray(d.favorites) ? d.favorites : s.favorites,
-        hiddenGroups: Array.isArray(d.hiddenGroups) ? d.hiddenGroups : s.hiddenGroups,
-        cleanerRules: Array.isArray(d.cleanerRules) ? d.cleanerRules : s.cleanerRules,
+        sources: Array.isArray(d.sources) ? d.sources : s.sources, favorites: Array.isArray(d.favorites) ? d.favorites : s.favorites,
+        hiddenGroups: Array.isArray(d.hiddenGroups) ? d.hiddenGroups : s.hiddenGroups, cleanerRules: Array.isArray(d.cleanerRules) ? d.cleanerRules : s.cleanerRules,
         playerSettings: d.playerSettings ? { ...s.playerSettings, ...d.playerSettings } : s.playerSettings,
         globalHeaders: d.globalHeaders ? { ...s.globalHeaders, ...d.globalHeaders } : s.globalHeaders,
         scriptServices: Array.isArray(d.scriptServices) ? d.scriptServices : s.scriptServices,
+        scheduledRecordings: Array.isArray(d.scheduledRecordings) ? d.scheduledRecordings : s.scheduledRecordings,
       }));
       persistNow();
     },
-
     resetDemoData: () => {
       localStorage.removeItem(STORAGE_KEY);
       void idbClear();
       savedChRef = DEMO_CHANNELS;
-      set({ sources: DEMO_SOURCES, channels: DEMO_CHANNELS, epgIndex: DEMO_EPG_INDEX, favorites: DEFAULT_FAVORITES, hiddenGroups: [], preferredRouteByKey: {}, cleanerRules: DEFAULT_CLEANER_RULES, history: [], playerSettings: DEFAULT_SETTINGS, globalHeaders: DEFAULT_HEADERS });
+      set({ sources: DEMO_SOURCES, channels: DEMO_CHANNELS, epgIndex: DEMO_EPG_INDEX, favorites: DEFAULT_FAVORITES, hiddenGroups: [], preferredRouteByKey: {}, cleanerRules: DEFAULT_CLEANER_RULES, history: [], playerSettings: DEFAULT_SETTINGS, globalHeaders: DEFAULT_HEADERS, scheduledRecordings: [] });
     },
   };
 });

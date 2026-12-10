@@ -1,17 +1,17 @@
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
-use std::io::Read;
-use std::net::UdpSocket;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::{Child, Command};
 #[cfg(any(target_os = "android", target_os = "ios"))]
 use std::process::Child;
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
-use tauri::{AppHandle, Url};
+use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager, Url};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
+use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, WebviewUrl};
 use tokio::sync::Semaphore;
 #[cfg(windows)]
 use std::{fs::OpenOptions, os::windows::fs::OpenOptionsExt, path::PathBuf};
@@ -32,21 +32,172 @@ fn acquire_wv_dir(base: PathBuf) -> PathBuf {
 
 static HTTP_POOL: OnceLock<reqwest::Client> = OnceLock::new();
 fn client() -> &'static reqwest::Client {
-    HTTP_POOL.get_or_init(|| reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.5.0").build().expect("http pool"))
+    HTTP_POOL.get_or_init(|| reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).connect_timeout(Duration::from_millis(2200)).timeout(Duration::from_secs(15)).user_agent("NexusTV/0.6.0").build().expect("http pool"))
 }
 
 #[derive(Default)]
 struct ScriptProcessState(Mutex<HashMap<String, Child>>);
 impl Drop for ScriptProcessState {
-    fn drop(&mut self) {
-        if let Ok(mut map) = self.0.lock() { for (_, mut c) in map.drain() { let _ = c.kill(); let _ = c.wait(); } }
-    }
+    fn drop(&mut self) { if let Ok(mut map) = self.0.lock() { for (_, mut c) in map.drain() { let _ = c.kill(); let _ = c.wait(); } } }
 }
+
+#[derive(Default)]
+struct DvrState(Mutex<HashMap<String, (Arc<AtomicBool>, DvrRecordInfo)>>);
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct DlnaDeviceInfo { pub id: String, pub location: String, pub friendly_name: String, pub host: String, pub control_url: String }
 #[derive(Serialize, Deserialize, Clone)]
 pub struct ProbeResult { pub ok: bool, pub status: u16, pub latency_ms: u64 }
+#[derive(Serialize, Deserialize, Clone)]
+pub struct GatewayInfo { pub port: u16, pub lan_ip: String, pub base_url: String, pub lan_url: String }
+#[derive(Serialize, Deserialize, Clone)]
+pub struct LanPushItem { pub kind: String, pub name: String, pub url: String }
+#[derive(Serialize, Deserialize, Clone)]
+pub struct DvrRecordInfo { pub id: String, pub title: String, pub path: String, pub size_bytes: u64, pub active: bool, pub started_at: u64 }
+
+static GATEWAY: OnceLock<GatewayInfo> = OnceLock::new();
+static LAN_QUEUE: OnceLock<Mutex<Vec<LanPushItem>>> = OnceLock::new();
+
+const LAN_PUSH_HTML: &str = r#"<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NexusTV 扫码推源</title><style>body{font-family:system-ui,sans-serif;background:#0b101b;color:#e8eefc;padding:20px;max-width:460px;margin:0 auto}h2{font-size:18px;margin-bottom:12px}input{width:100%;box-sizing:border-box;padding:11px;margin-bottom:10px;border-radius:10px;border:1px solid #28385e;background:#131b2e;color:#fff}button{width:100%;padding:12px;border-radius:10px;border:0;font-weight:700;margin-bottom:8px;cursor:pointer}.p{background:#2563eb;color:#fff}.g{background:#059669;color:#fff}#m{font-size:13px;color:#6ee7b7;margin-top:8px}</style></head><body><h2>📱 NexusTV 局域网扫码推源</h2><input id="n" placeholder="频道或订阅源名称 (可选)"><input id="u" placeholder="粘贴 M3U/TXT 订阅链接 或 单条 m3u8/rtp 流地址"><button class="p" onclick="s('play')">▶ 立即在电视/电脑端起播</button><button class="g" onclick="s('source')">📥 推送添加为订阅源</button><div id="m"></div><script>async function s(k){const u=document.getElementById('u').value.trim(),n=document.getElementById('n').value.trim();if(!u)return;const r=await fetch('/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,name:n||'手机扫码推送',url:u})});document.getElementById('m').textContent=r.ok?'✅ 已推送至 NexusTV！':'❌ 推送失败';}</script></body></html>"#;
+
+fn strip_rtp_payload(pkt: &[u8]) -> &[u8] {
+    if pkt.is_empty() || pkt[0] == 0x47 || pkt.len() < 16 || (pkt[0] >> 6) != 2 { return pkt; }
+    let mut off = 12 + ((pkt[0] & 0x0F) as usize) * 4;
+    if (pkt[0] & 0x10) != 0 && pkt.len() >= off + 4 { off += 4 + (u16::from_be_bytes([pkt[off + 2], pkt[off + 3]]) as usize) * 4; }
+    if off < pkt.len() && pkt[off] == 0x47 { &pkt[off..] } else { pkt }
+}
+
+fn handle_gateway_conn(mut stream: TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let mut buf = [0u8; 4096];
+    let Ok(n) = stream.read(&mut buf) else { return; };
+    if n == 0 { return; }
+    let req = String::from_utf8_lossy(&buf[..n]);
+    let mut parts = req.lines().next().unwrap_or("").split_whitespace();
+    let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
+    if method == "OPTIONS" {
+        let _ = stream.write_all(b"HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\n\r\n");
+    } else if method == "POST" && path.starts_with("/push") {
+        if let Some(body) = req.split("\r\n\r\n").nth(1) {
+            if let Ok(item) = serde_json::from_str::<LanPushItem>(body.trim_matches(char::from(0))) {
+                if let Ok(mut q) = LAN_QUEUE.get_or_init(|| Mutex::new(Vec::new())).lock() { if q.len() < 32 { q.push(item); } }
+            }
+        }
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\n\r\n{\"ok\":true}");
+    } else if let Some(addr_str) = path.strip_prefix("/udp/").or_else(|| path.strip_prefix("/rtp/")) {
+        let clean = addr_str.trim_start_matches('@').split('?').next().unwrap_or("");
+        let Ok(sa) = clean.parse::<SocketAddrV4>() else { let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n"); return; };
+        if !sa.ip().is_multicast() { let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
+        let Ok(udp) = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, sa.port())) else { let _ = stream.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n"); return; };
+        let _ = udp.set_read_timeout(Some(Duration::from_millis(1500)));
+        if udp.join_multicast_v4(sa.ip(), &Ipv4Addr::UNSPECIFIED).is_err() { return; }
+        if stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").is_err() { return; }
+        let (mut rbuf, mut last_igmp, mut idle) = ([0u8; 2048], Instant::now(), 0u8);
+        loop {
+            if last_igmp.elapsed() >= Duration::from_secs(45) {
+                let _ = udp.leave_multicast_v4(sa.ip(), &Ipv4Addr::UNSPECIFIED);
+                let _ = udp.join_multicast_v4(sa.ip(), &Ipv4Addr::UNSPECIFIED);
+                last_igmp = Instant::now();
+            }
+            match udp.recv(&mut rbuf) {
+                Ok(sz) if sz > 0 => { idle = 0; if stream.write_all(strip_rtp_payload(&rbuf[..sz])).is_err() { break; } }
+                _ => { idle += 1; if idle > 6 || stream.write_all(&[]).is_err() { break; } }
+            }
+        }
+        let _ = udp.leave_multicast_v4(sa.ip(), &Ipv4Addr::UNSPECIFIED);
+    } else {
+        let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\r\n{}", LAN_PUSH_HTML.len(), LAN_PUSH_HTML);
+        let _ = stream.write_all(resp.as_bytes());
+    }
+}
+
+fn ensure_gateway() -> GatewayInfo {
+    GATEWAY.get_or_init(|| {
+        let lan_ip = UdpSocket::bind("0.0.0.0:0").and_then(|s| { s.connect("223.5.5.5:53")?; s.local_addr() }).map(|a| a.ip().to_string()).unwrap_or_else(|_| "127.0.0.1".into());
+        let listener = TcpListener::bind("0.0.0.0:0").expect("gateway bind");
+        let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
+        std::thread::spawn(move || { for conn in listener.incoming().flatten() { std::thread::spawn(move || handle_gateway_conn(conn)); } });
+        GatewayInfo { port, lan_ip: lan_ip.clone(), base_url: format!("http://127.0.0.1:{}", port), lan_url: format!("http://{}:{}", lan_ip, port) }
+    }).clone()
+}
+
+#[tauri::command]
+fn get_gateway_info() -> Result<GatewayInfo, String> { Ok(ensure_gateway()) }
+
+#[tauri::command]
+fn poll_lan_pushes() -> Result<Vec<LanPushItem>, String> {
+    let mut q = LAN_QUEUE.get_or_init(|| Mutex::new(Vec::new())).lock().map_err(|e| e.to_string())?;
+    Ok(std::mem::take(&mut *q))
+}
+
+#[tauri::command]
+async fn start_dvr_recording(app: AppHandle, state: tauri::State<'_, DvrState>, id: String, title: String, url: String) -> Result<DvrRecordInfo, String> {
+    let rec_dir = app.path().download_dir().or_else(|_| app.path().app_local_data_dir()).unwrap_or_else(|_| std::env::temp_dir()).join("NexusTV-Recordings");
+    std::fs::create_dir_all(&rec_dir).map_err(|e| e.to_string())?;
+    let safe: String = title.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).take(40).collect();
+    let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let out_path = rec_dir.join(format!("{}_{}.ts", if safe.is_empty() { "live" } else { &safe }, ts));
+    let info = DvrRecordInfo { id: id.clone(), title, path: out_path.to_string_lossy().into_owned(), size_bytes: 0, active: true, started_at: ts };
+    let flag = Arc::new(AtomicBool::new(true));
+    if let Ok(mut m) = state.0.lock() { if let Some((old, _)) = m.remove(&id) { old.store(false, Ordering::Relaxed); } m.insert(id.clone(), (flag.clone(), info.clone())); }
+    let (flag_c, path_c) = (flag, out_path);
+    tokio::spawn(async move {
+        let Ok(mut file) = std::fs::File::create(&path_c) else { return; };
+        if url.to_ascii_lowercase().contains(".m3u8") {
+            let mut seen = VecDeque::with_capacity(64);
+            while flag_c.load(Ordering::Relaxed) {
+                if let Ok(r) = client().get(&url).timeout(Duration::from_secs(6)).send().await {
+                    let base = r.url().clone();
+                    if let Ok(txt) = r.text().await {
+                        for seg_u in txt.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).filter_map(|l| base.join(l).ok()).map(|u| u.to_string()) {
+                            if !flag_c.load(Ordering::Relaxed) { break; }
+                            if !seen.contains(&seg_u) {
+                                if seen.len() >= 64 { seen.pop_front(); }
+                                seen.push_back(seg_u.clone());
+                                if let Ok(sr) = client().get(&seg_u).timeout(Duration::from_secs(8)).send().await { if let Ok(b) = sr.bytes().await { let _ = file.write_all(&b); } }
+                            }
+                        }
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+            }
+        } else if let Ok(mut resp) = client().get(&url).timeout(Duration::from_secs(3600 * 6)).send().await {
+            while flag_c.load(Ordering::Relaxed) {
+                match resp.chunk().await { Ok(Some(c)) => { if file.write_all(&c).is_err() { break; } } _ => break }
+            }
+        }
+    });
+    Ok(info)
+}
+
+#[tauri::command]
+fn stop_dvr_recording(state: tauri::State<'_, DvrState>, id: String) -> Result<Option<DvrRecordInfo>, String> {
+    let mut m = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(m.remove(&id).map(|(flag, mut info)| {
+        flag.store(false, Ordering::Relaxed);
+        info.active = false;
+        info.size_bytes = std::fs::metadata(&info.path).map(|md| md.len()).unwrap_or(0);
+        info
+    }))
+}
+
+#[tauri::command]
+fn list_dvr_recordings(app: AppHandle) -> Result<Vec<DvrRecordInfo>, String> {
+    let rec_dir = app.path().download_dir().or_else(|_| app.path().app_local_data_dir()).unwrap_or_else(|_| std::env::temp_dir()).join("NexusTV-Recordings");
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(rec_dir) {
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("ts") {
+                let md = ent.metadata().ok();
+                let nm = p.file_stem().and_then(|s| s.to_str()).unwrap_or("rec").to_string();
+                out.push(DvrRecordInfo { id: nm.clone(), title: nm, path: p.to_string_lossy().into_owned(), size_bytes: md.as_ref().map(|m| m.len()).unwrap_or(0), active: false, started_at: 0 });
+            }
+        }
+    }
+    out.sort_by(|a, b| b.path.cmp(&a.path));
+    Ok(out)
+}
 
 fn escape_xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;") }
 
@@ -72,11 +223,11 @@ async fn probe_one(url: String, ua: String) -> ProbeResult {
 }
 
 #[tauri::command]
-async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> { Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.5.0".into())).await) }
+async fn probe_url_native(url: String, ua: Option<String>) -> Result<ProbeResult, String> { Ok(probe_one(url, ua.unwrap_or_else(|| "NexusTV/0.6.0".into())).await) }
 
 #[tauri::command]
 async fn probe_urls_batch_native(urls: Vec<String>, ua: Option<String>, concurrency: Option<usize>) -> Result<Vec<ProbeResult>, String> {
-    let (ua_str, sem) = (ua.unwrap_or_else(|| "NexusTV/0.5.0".into()), Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128))));
+    let (ua_str, sem) = (ua.unwrap_or_else(|| "NexusTV/0.6.0".into()), Arc::new(Semaphore::new(concurrency.unwrap_or(64).clamp(1, 128))));
     let tasks: Vec<_> = urls.into_iter().map(|u| { let (s, ua_c) = (sem.clone(), ua_str.clone()); tokio::spawn(async move { let _p = s.acquire().await; probe_one(u, ua_c).await }) }).collect();
     let mut out = Vec::with_capacity(tasks.len());
     for t in tasks { out.push(t.await.unwrap_or(ProbeResult { ok: false, status: 0, latency_ms: 3200 })); }
@@ -102,7 +253,7 @@ fn launch_mpv_player(#[allow(unused_variables)] url: String, #[allow(unused_vari
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let low = url.trim().to_ascii_lowercase();
-        if !(low.starts_with("http://") || low.starts_with("https://") || low.starts_with("rtmp://") || low.starts_with("rtsp://")) { return Err("非法流地址协议".into()); }
+        if !(low.starts_with("http://") || low.starts_with("https://") || low.starts_with("rtmp://") || low.starts_with("rtsp://") || low.starts_with("udp://") || low.starts_with("rtp://")) { return Err("非法流地址协议".into()); }
         let ua = user_agent.filter(|s| !s.trim().is_empty());
         let rf = referrer.filter(|s| !s.trim().is_empty());
         for bin in ["mpv", "celluloid", "vlc"] {
@@ -232,7 +383,9 @@ async fn control_official_embed(#[allow(unused_variables)] app: AppHandle, #[all
 pub fn run() {
     tauri::Builder::default()
         .manage(ScriptProcessState::default())
+        .manage(DvrState::default())
         .setup(|_app| {
+            let _ = ensure_gateway();
             #[cfg(windows)]
             if _app.get_webview_window("main").is_none() {
                 let dir = WV_DIR.get_or_init(|| acquire_wv_dir(_app.path().app_local_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("nexustv")))).clone();
@@ -240,7 +393,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![probe_url_native, probe_urls_batch_native, fetch_url_native, launch_mpv_player, discover_dlna_devices, cast_dlna_stream, start_script_service, stop_script_service, control_official_embed])
+        .invoke_handler(tauri::generate_handler![probe_url_native, probe_urls_batch_native, fetch_url_native, launch_mpv_player, discover_dlna_devices, cast_dlna_stream, start_script_service, stop_script_service, control_official_embed, get_gateway_info, poll_lan_pushes, start_dvr_recording, stop_dvr_recording, list_dvr_recordings])
         .run(tauri::generate_context!())
         .expect("error while running NexusTV");
 }

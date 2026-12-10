@@ -6,20 +6,21 @@
 
 ## 📥 编译成品一键下载（GitHub Releases · 全端自签版）
 
-- 🚀 **最新发布页（`v0.5.0`）**：https://github.com/QingYan1012/nexustv/releases/latest
-- 🐧 **Linux 64 位免安装通用自签版 (`.AppImage`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.AppImage
-- 🐧 **Linux Ubuntu / Debian / Mint / Deepin / UOS 内嵌 GPG 自签版 (`.deb`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.deb
-- 🐧 **Linux Fedora / RHEL / Rocky / openSUSE 内嵌 GPG 自签版 (`.rpm`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Linux-x64-SelfSigned.rpm
-- 🍎 **iOS (iPhone / iPad `arm64`) 通用自签版 (`.ipa`，支持 AltStore / SideStore / Sideloadly / 爱思助手 / 越狱直装)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-iOS-arm64-SelfSigned.ipa
-- 🍎 **iOS TrollStore 2（巨魔商店）免签永久直装版 (`.tipa`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-iOS-TrollStore-SelfSigned.tipa
-- 🪟 **Windows 10/11 64 位独立免安装单文件版 (`.exe`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Windows-x64-Portable.exe
-- 🤖 **Android 全架构通用签名版 (`.apk`，手机横竖屏 + 32/64 位智能电视/机顶盒 + 模拟器)**：https://github.com/QingYan1012/nexustv/releases/download/v0.5.0/NexusTV-Android-Universal-Signed.apk
+- 🚀 **最新发布页（`v0.6.0`）**：https://github.com/QingYan1012/nexustv/releases/latest
+- 🐧 **Linux 64 位免安装通用自签版 (`.AppImage`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-Linux-x64-SelfSigned.AppImage
+- 🐧 **Linux Ubuntu / Debian / Mint / Deepin / UOS 内嵌 GPG 自签版 (`.deb`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-Linux-x64-SelfSigned.deb
+- 🐧 **Linux Fedora / RHEL / Rocky / openSUSE 内嵌 GPG 自签版 (`.rpm`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-Linux-x64-SelfSigned.rpm
+- 🍎 **iOS (iPhone / iPad `arm64`) 通用自签版 (`.ipa`，支持 AltStore / SideStore / Sideloadly / 爱思助手 / 越狱直装)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-iOS-arm64-SelfSigned.ipa
+- 🍎 **iOS TrollStore 2（巨魔商店）免签永久直装版 (`.tipa`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-iOS-TrollStore-SelfSigned.tipa
+- 🪟 **Windows 10/11 64 位独立免安装单文件版 (`.exe`)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-Windows-x64-Portable.exe
+- 🤖 **Android 全架构通用签名版 (`.apk`，手机横竖屏 + 32/64 位智能电视/机顶盒 + 模拟器)**：https://github.com/QingYan1012/nexustv/releases/download/v0.6.0/NexusTV-Android-Universal-Signed.apk
 
 ---
 
 ## 一、配套自动化直播源与 EPG 源仓库
 
 - 📦 **源仓库主页**：https://github.com/QingYan1012/streamtv-sources
+- 🖥️ **在线频道监控 · 31 省分省源 · 扫码推源 · M3U ⇄ TXT 工具门户**：https://qingyan1012.github.io/streamtv-sources/
 - ⏱️ **自动更新机制**：每 **6 小时** 全网搜寻 GitHub / GitLab / Codeberg / Gist / TVBox / 公开索引页直播源与 XMLTV 电子节目单，择优保留前 **300 个高产公开源**，经异步 **2-Hop 真实媒体分片测活**后分流打包并自动刷新 CDN。
 - 📊 **实时状态元数据 (`status.json`)**：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/status.json`
 
@@ -28,8 +29,10 @@
 | 分类名称 | 国内加速推荐（jsDelivr GCore CDN） | 海外 / GitHub Raw 直连 | 说明 |
 | :--- | :--- | :--- | :--- |
 | 🌐 **正常频道总表** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/live.m3u` | 全量去重频道（高码优先，已过滤 18+，另有 `live.txt`） |
-| 🇨🇳 **国内高码率精选** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_hq.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_hq.m3u` | 4K / 1080P / 50fps / ≥2.5Mbps 央视与卫视高码源 |
+| ⚡ **电视盒子秒开精选** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_lite.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_lite.m3u` | 央视 + 34 省卫视 + 精选港澳台模板定序，零杂台秒加载 |
+| 🇨🇳 **国内高码率精选** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_hq.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_hq.m3u` | SPS 比特流校验 4K / 1080P / 50fps / ≥2.5Mbps 高码源 |
 | 🇨🇳 **国内纯 IPv4 源** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_ipv4.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_ipv4.m3u` | 剔除纯 IPv6 与海外受限域名，纯 IPv4 网络专享 |
+| 🚀 **国内纯 IPv6 高速源** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_ipv6.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_ipv6.m3u` | 家庭宽带 / 5G / 教育网原生 IPv6 骨干直连专享 |
 | 🇨🇳 **国内央视频道** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_cctv.m3u` | CCTV-1～17 + 4K/8K + CGTN 全套高码置顶 |
 | 🇨🇳 **国内地方电视** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_local.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn_local.m3u` | 各省卫视 + 省市地方台 |
 | 🇨🇳 **国内汇整源** | `https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn.m3u` | `https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/cn.m3u` | 央视 + 卫视 + 地方 + 国内三方 |
@@ -53,6 +56,8 @@
 
 ## 二、客户端核心特性
 
+- **三层互补源架构 & 内置 Rust 组播转单播网关 (`v0.6.0`)**：支持将订阅源分级为 **Tier 1 内网白名单置顶 > Tier 2 主力源 > Tier 3 应急兜底**（在家优先锁死内网零卡顿组播/单播，出门离家自动毫秒级滑落公网源）；Rust 内核自带 **`udp://` / `rtp://` 组播转 HTTP 单播网关**（自动剥离 RTP 头 + 45s 周期补发 IGMP 防 Snooping 断流），亦可自定义外部软路由 `udpxy` / `rtp2httpd` 地址。
+- **多画面同屏 · FSR 超分去隔行 · 本地 DVR 录像 (`v0.6.0`)**：全屏播放器内置 **2 分屏 / 4 分屏同屏看球**（点击画面秒切音频焦点）、**FSR 1.0 边缘自适应超分 & 去隔行增强开关**、**零转码即时 TS/HLS 录像**，横向时间轴电子节目单支持点击未开播节目 **一键预约 DVR 录像**；桌面端支持**直接拖入 `.m3u/.txt` 文件或 `Ctrl+V` 粘贴流地址即刻起播**，以及**局域网手机扫码推源**。
 - **频道优先 & 单台 20 路优选聚合**：启动直达直播频道列表，同名频道自动清洗归并并按画质/延迟优选保留最高 **20 条备用线路**，播放失败自动无感切换下一路，顶栏支持 **「更新源/EPG」** 一键全量同步。
 - **央视频客户端内嵌直连**：PC 端（Tauri 多视口子窗口）与 Android 端（原生内嵌 WebView 视频层）均支持在客户端界面内直接观看 **59 个央视 / CGTN / 卫视官方高清流**，突破 `CSP frame-ancestors` 限制，支持 **「纯净画面 / 原版扫码登录（解锁 4K/8K）」** 一键切换及直播频道页一键联动直达。
 - **全平台深度交互优化**：

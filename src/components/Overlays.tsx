@@ -6,7 +6,7 @@ import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute } from '../types/iptv';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
 import { fetchTextWithMirrors, parseM3U } from '../utils/m3uParser';
-import { castDlnaStream, discoverDlnaDevices, type DlnaDeviceInfo } from '../utils/tauriBridge';
+import { castDlnaStream, discoverDlnaDevices, getGatewayInfoUnified, type DlnaDeviceInfo } from '../utils/tauriBridge';
 
 const LazyVideoSurface = lazy(() => import('./VideoSurface').then((m) => ({ default: m.VideoSurface })));
 
@@ -161,11 +161,17 @@ export const CastModal: React.FC<{ open: boolean; onClose: () => void; route: Ch
 
 export const RemoteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { activeRoute, isPlaying, setIsPlaying, zapChannel, playerSettings, updatePlayerSettings } = useAppStore();
+  const [lanUrl, setLanUrl] = useState(() => `${window.location.origin}/?remote=1`);
+  useEffect(() => { if (open) void getGatewayInfoUnified().then((g) => { if (g?.lan_url) setLanUrl(g.lan_url); }); }, [open]);
   return (
-    <Modal open={open} onClose={onClose} maxWidth="max-w-sm" title={<><Smartphone className="h-5 w-5 text-cyan-400" /><span>手机扫码遥控器</span></>}>
+    <Modal open={open} onClose={onClose} maxWidth="max-w-sm" title={<><Smartphone className="h-5 w-5 text-cyan-400" /><span>手机扫码推源与遥控器</span></>}>
       <div className="flex flex-col items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-center">
-        <div className="flex h-28 w-28 items-center justify-center rounded-2xl bg-white p-2 text-slate-900"><QrCode className="h-20 w-20" /></div>
-        <p className="mt-2.5 text-xs text-[var(--text-secondary)]">当前播放：{activeRoute ? activeRoute.name : '待机中'}</p><code className="mt-1 text-[11px] text-cyan-400">{`${window.location.origin}/?remote=1`}</code>
+        <div className="flex h-36 w-36 items-center justify-center overflow-hidden rounded-2xl bg-white p-2 text-slate-900">
+          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(lanUrl)}`} alt="QR" className="h-full w-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+          <QrCode className="h-20 w-20" />
+        </div>
+        <p className="mt-2.5 text-xs text-[var(--text-secondary)]">手机连同一 Wi-Fi 扫码即可推送订阅源或直连流（当前：{activeRoute ? activeRoute.name : '待机中'}）</p>
+        <code className="mt-1 break-all text-[11px] text-cyan-400">{lanUrl}</code>
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2">
         <button onClick={() => zapChannel('prev')} className="flex flex-col items-center gap-1 rounded-xl bg-[var(--bg-elevated)] py-2.5 text-xs hover:bg-[var(--bg-hover)]"><ChevronUp className="h-4 w-4" />上一台</button>

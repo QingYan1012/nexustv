@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { sanitizeMediaUrl } from '../../contracts.ts';
+import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
+import type { ChannelRoute } from '../../types/iptv.ts';
+import { mergeChannels } from '../channelMerge.ts';
+import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
+import { parseM3U } from '../m3uParser.ts';
+import { rewriteMulticastUrl } from '../tauriBridge.ts';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+
+test('3-Tier Source Architecture pins Tier-1 LAN whitelist routes first and fails over to Tier-2/Tier-3 when offline', () => {
+  const routes: ChannelRoute[] = [
+    { id: 't3', sourceId: 's3', sourceName: '兜底源', sourceTier: 3, name: 'CCTV-5 4K', url: 'https://fallback.example.com/c5.m3u8', group: '体育赛事', quality: '4K', health: 'healthy', latencyMs: 40 },
+    { id: 't2', sourceId: 's2', sourceName: '主力源', sourceTier: 2, name: 'CCTV-5 4K', url: 'https://main.example.com/c5.m3u8', group: '体育赛事', quality: '4K', health: 'healthy', latencyMs: 80 },
+    { id: 't1', sourceId: 's1', sourceName: '家庭光猫组播', sourceTier: 1, name: 'CCTV-5 HD', url: 'rtp://239.10.0.5:5000', group: '体育赛事', quality: '1080P', health: 'unknown' },
+  ];
+  const mergedHome = mergeChannels(routes, new Set(), {}, []);
+  assert.equal(mergedHome.length, 1);
+  assert.deepEqual(mergedHome[0].routes.map((r) => r.id), ['t1', 't2', 't3']);
+  assert.equal(mergedHome[0].primary.id, 't1');
+
+  // When away from home and Tier-1 LAN route is marked offline, Tier-2 public route takes #1 seamlessly!
+  const awayRoutes = routes.map((r) => (r.id === 't1' ? { ...r, health: 'offline' as const } : r));
+  const mergedAway = mergeChannels(awayRoutes, new Set(), {}, []);
+  assert.equal(mergedAway[0].primary.id, 't2');
+});
+
+test('UDP/RTP multicast parsing, udpxy rewriting, V4 presets, and sourceTier compact persistence', async () => {
+  assert.equal(sanitizeMediaUrl('rtp://239.1.1.1:5000'), 'rtp://239.1.1.1:5000');
+  assert.equal(sanitizeMediaUrl('udp://@239.2.2.2:1234'), 'udp://@239.2.2.2:1234');
+  assert.equal(sanitizeMediaUrl('--evil-flag'), null);
+  assert.equal(rewriteMulticastUrl('udp://@239.2.2.2:1234', 'http://192.168.1.1:4022/'), 'http://192.168.1.1:4022/udp/239.2.2.2:1234');
+  assert.equal(rewriteMulticastUrl('rtp://239.9.9.9:8000', 'http://127.0.0.1:19880'), 'http://127.0.0.1:19880/rtp/239.9.9.9:8000');
+
+  const parsed = parseM3U('央视频道,#genre#\nCCTV-1,rtp://239.1.1.1:5000$电信内网#http://example.com/c1.m3u8$公网备线\n', 'lan-1', '内网组播', 1);
+  assert.equal(parsed.channels.length, 2);
+  assert.equal(parsed.channels[0].url, 'rtp://239.1.1.1:5000');
+  assert.equal(parsed.channels[0].sourceTier, 1);
+
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'cn_lite'));
+  assert.ok(STREAMTV_SOURCE_PRESETS.some((p) => p.slug === 'cn_ipv6'));
+
+  const blob = await packChannelsCompact(parsed.channels);
+  const unpacked = await unpackChannelsCompact(blob);
+  assert.equal(unpacked?.[0].sourceTier, 1);
+  assert.equal(unpacked?.[0].url, 'rtp://239.1.1.1:5000');
+
+  const libRs = fs.readFileSync(path.join(REPO_ROOT, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+  for (const sym of ['strip_rtp_payload', 'get_gateway_info', 'poll_lan_pushes', 'start_dvr_recording', 'stop_dvr_recording', 'list_dvr_recordings']) {
+    assert.ok(libRs.includes(sym), `Rust backend missing v0.6.0 symbol: ${sym}`);
+  }
+});
