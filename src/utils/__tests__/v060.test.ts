@@ -74,9 +74,20 @@ test('Automatic ad/shopping channel filter and high-latency route pruning & rank
   const mixedLatency: ChannelRoute[] = [
     { id: 'slow-4k', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 4K', url: 'http://example.com/slow4k.m3u8', group: '央视频道', quality: '4K', health: 'degraded', latencyMs: 2650 },
     { id: 'mid-1080', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 1080P', url: 'http://example.com/mid.m3u8', group: '央视频道', quality: '1080P', health: 'degraded', latencyMs: 1350 },
-    { id: 'fast-1080', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 1080P', url: 'http://example.com/fast.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 240 },
+    { id: 'fast-720', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 HD', url: 'http://example.com/fast720.m3u8', group: '央视频道', quality: 'HD', bitrateKbps: 2000, health: 'healthy', latencyMs: 180 },
+    { id: 'fast-1080', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 1080P', url: 'http://example.com/fast.m3u8', group: '央视频道', quality: '1080P', bitrateKbps: 10500, health: 'healthy', latencyMs: 420 },
   ];
   const merged = mergeChannels(mixedLatency, new Set(), {}, [], 20, 2000);
   assert.equal(merged[0].primary.id, 'fast-1080');
-  assert.deepEqual(merged[0].routes.map((r) => r.id), ['fast-1080', 'mid-1080']);
+  assert.deepEqual(merged[0].routes.map((r) => r.id), ['fast-1080', 'fast-720', 'mid-1080', 'slow-4k']);
+
+  // Ensure full 20 backup routes are always preserved (never truncated below 20), with playable HQ ranked at the front
+  const pool24: ChannelRoute[] = Array.from({ length: 24 }, (_, i) => ({
+    id: `p-${i}`, sourceId: 's1', sourceName: 'S1', name: 'CCTV-5', url: `http://example.com/c5_${i}.m3u8`, group: '央视频道',
+    quality: i >= 18 ? '1080P' : 'HD', bitrateKbps: i >= 18 ? 9500 : 2500,
+    health: i < 10 ? 'offline' : i < 14 ? 'degraded' : 'healthy', latencyMs: i < 14 ? 2800 : 300 + i * 10,
+  }));
+  const m20 = mergeChannels(pool24, new Set(), {}, [], 20, 2000);
+  assert.equal(m20[0].routes.length, 20);
+  assert.deepEqual(m20[0].routes.slice(0, 6).map((r) => r.id), ['p-18', 'p-19', 'p-20', 'p-21', 'p-22', 'p-23']);
 });

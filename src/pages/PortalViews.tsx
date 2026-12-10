@@ -228,7 +228,7 @@ export const SettingsPage: React.FC = () => {
   const uaInput = uaDraft ?? globalHeaders.userAgent;
   const headersInput = headersDraft ?? globalHeaders.customHeaders;
   const sliders = [
-    { label: '高延迟源自动淘汰阈值', text: `${playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS} ms`, min: LIMITS.LATENCY_MIN_MS, max: LIMITS.LATENCY_MAX_MS, step: 100, val: playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, set: (v: number) => updatePlayerSettings({ maxLatencyMs: v }) },
+    { label: '高延迟降权阈值（超限沉底保留备源）', text: `${playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS} ms`, min: LIMITS.LATENCY_MIN_MS, max: LIMITS.LATENCY_MAX_MS, step: 100, val: playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, set: (v: number) => updatePlayerSettings({ maxLatencyMs: v }) },
     { label: '单路重试等待时间（超时切备用源）', text: `${playerSettings.retryDelaySec} 秒`, min: LIMITS.RETRY_MIN_SEC, max: LIMITS.RETRY_MAX_SEC, step: 1, val: playerSettings.retryDelaySec, set: (v: number) => updatePlayerSettings({ retryDelaySec: v }) },
     { label: '每条线路最大重试次数', text: `${playerSettings.maxRetriesPerRoute} 次`, min: 1, max: LIMITS.RETRY_MAX_COUNT, step: 1, val: playerSettings.maxRetriesPerRoute, set: (v: number) => updatePlayerSettings({ maxRetriesPerRoute: v }) },
     { label: 'OSD 自动隐藏时间', text: `${playerSettings.osdTimeoutSec} 秒`, min: LIMITS.OSD_MIN_SEC, max: LIMITS.OSD_MAX_SEC, step: 1, val: playerSettings.osdTimeoutSec, set: (v: number) => updatePlayerSettings({ osdTimeoutSec: v }) },

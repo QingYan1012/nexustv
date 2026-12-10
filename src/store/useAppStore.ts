@@ -7,7 +7,7 @@ import type {
   NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem,
   SourceTier, ThemeMode, WatchHistoryItem,
 } from '../types/iptv';
-import { isAdChannel, mergeChannels, normalizeStreamUrl } from '../utils/channelMerge';
+import { channelMergeKey, isAdChannel, mergeChannels, normalizeStreamUrl, routeRank } from '../utils/channelMerge';
 import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
 import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackChannelsCompact, unpackEpgCompact } from '../utils/idbStorage';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
@@ -124,7 +124,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   };
   const verifyRoutes = async (raw: ChannelRoute[], label: string, maxVerify = LIMITS.MAX_VERIFY_ON_IMPORT): Promise<ChannelRoute[]> => {
     const { networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport, globalHeaders, playerSettings } = get();
-    const [region, maxLat, noAds] = [resolveEffectiveRegion(networkRegion, detectedRegion), playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, playerSettings.filterAds !== false];
+    const [region, noAds] = [resolveEffectiveRegion(networkRegion, detectedRegion), playerSettings.filterAds !== false];
     const clean = noAds ? raw.filter((c) => !isAdChannel(c.name, c.group, c.url)) : raw;
     const compat = pruneOfflineOnImport ? clean.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || c.sourceTier === 1 || isRouteCompatibleWithRegion(c.url, region)) : clean;
     if (!verifyOnImport || !compat.length) return compat;
@@ -134,10 +134,13 @@ export const useAppStore = create<AppStore>((set, get) => {
     const updated = compat.map((r, i) => {
       if (/^(udp|rtp):\/\//i.test(r.url)) return r;
       const o = i < head ? outcomes[i] : undefined;
-      return !o || o.skipped ? r : { ...r, health: (o.ok && (maxLat <= 0 || o.latencyMs <= maxLat) ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline') as ChannelRoute['health'], latencyMs: o.latencyMs };
+      return !o || o.skipped ? r : { ...r, health: (o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline') as ChannelRoute['health'], latencyMs: o.latencyMs };
     });
     set({ importVerifyStatus: null });
-    const pruned = pruneOfflineOnImport ? updated.filter((r) => r.health !== 'offline') : updated;
+    if (!pruneOfflineOnImport) return updated;
+    const okCounts = new Map<string, number>();
+    for (const r of updated) if (r.health !== 'offline') okCounts.set(channelMergeKey(r.name), (okCounts.get(channelMergeKey(r.name)) ?? 0) + 1);
+    const pruned = updated.filter((r) => r.health !== 'offline' || (okCounts.get(channelMergeKey(r.name)) ?? 0) < LIMITS.MAX_ROUTES_PER_CHANNEL);
     return pruned.length ? pruned : updated;
   };
   const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string, urlHint?: string, tier?: SourceTier) => {
@@ -483,8 +486,10 @@ export const useAppStore = create<AppStore>((set, get) => {
       set((s) => ({ channels: s.channels.map((c) => (map.has(c.id) ? { ...c, ...map.get(c.id)! } : c)) }));
       if (autoSwitch && get().activeChannelKey === channelKey && !get().activeCatchupProgram) {
         const [cur, fresh] = [get().activeRoute, getMergedChannels().find((m) => m.key === channelKey)];
-        const [cs, best] = [cur ? map.get(cur.id) : undefined, fresh?.routes.find((r) => r.health !== 'offline' && (r.latencyMs ?? 0) <= maxLat) ?? fresh?.routes[0]];
-        if (best && cur && best.id !== cur.id && (cs?.health === 'offline' || (cs && cs.latencyMs > maxLat) || (cs && cs.latencyMs >= 950 && (best.latencyMs ?? 9999) + 450 < cs.latencyMs))) set({ activeRoute: best, activePlayUrl: best.url });
+        const [curUpd, best] = [fresh?.routes.find((r) => r.id === cur?.id) ?? cur, fresh?.routes[0]];
+        if (best && curUpd && best.id !== curUpd.id && best.health !== 'offline' && (best.latencyMs ?? 0) <= maxLat && (curUpd.health === 'offline' || (curUpd.latencyMs ?? 0) > maxLat || routeRank(best, maxLat) + 80 < routeRank(curUpd, maxLat))) {
+          set({ activeRoute: best, activePlayUrl: best.url });
+        }
       }
       persistNow();
     },

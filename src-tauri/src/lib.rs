@@ -230,18 +230,17 @@ fn list_dvr_recordings(app: AppHandle) -> Result<Vec<DvrRecordInfo>, String> {
 }
 fn escape_xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;") }
 async fn probe_one(url: String, ua: String) -> ProbeResult {
-    let t0 = Instant::now();
-    let Ok(resp) = client().get(&url).header("User-Agent", &ua).header("Range", "bytes=0-8191").timeout(Duration::from_millis(3200)).send().await else { return ProbeResult { ok: false, status: 0, latency_ms: t0.elapsed().as_millis() as u64 }; };
+    let (t0, is_hls) = (Instant::now(), url.to_ascii_lowercase().contains(".m3u8"));
+    let mut rb = client().get(&url).header("User-Agent", &ua).timeout(Duration::from_millis(3200));
+    if !is_hls { rb = rb.header("Range", "bytes=0-8191"); }
+    let Ok(resp) = rb.send().await else { return ProbeResult { ok: false, status: 0, latency_ms: t0.elapsed().as_millis() as u64 }; };
     let (status, final_url, mut ok) = (resp.status().as_u16(), resp.url().clone(), resp.status().is_success() || resp.status().as_u16() == 206);
-    if ok && url.to_ascii_lowercase().contains(".m3u8") {
+    if ok && is_hls {
         if let Ok(bytes) = resp.bytes().await {
-            let text = String::from_utf8_lossy(&bytes[..bytes.len().min(8192)]);
-            ok = (text.contains("#EXTM3U") || text.contains("#EXT-X-")) && text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).and_then(|c| final_url.join(c).ok()).map(|h| h).is_some();
-            if ok {
-                if let Some(hop2) = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).and_then(|c| final_url.join(c).ok()) {
-                    ok = client().get(hop2).header("User-Agent", &ua).header("Range", "bytes=0-2047").timeout(Duration::from_millis(2200)).send().await.map(|r| r.status().is_success() || r.status().as_u16() == 206).unwrap_or(false);
-                }
-            }
+            let text = String::from_utf8_lossy(&bytes[..bytes.len().min(16384)]);
+            ok = text.contains("#EXTM3U") || text.contains("#EXT-X-");
+            let pick = if text.contains("#EXT-X-STREAM-INF") { text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')) } else { text.lines().rev().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')) };
+            if ok { if let Some(hop2) = pick.and_then(|c| final_url.join(c).ok()) { ok = client().get(hop2).header("User-Agent", &ua).header("Range", "bytes=0-2047").timeout(Duration::from_millis(2400)).send().await.map(|r| r.status().is_success() || matches!(r.status().as_u16(), 206 | 416)).unwrap_or(false); } }
         } else { ok = false; }
     }
     ProbeResult { ok, status, latency_ms: t0.elapsed().as_millis() as u64 }

@@ -66,12 +66,13 @@ function keyFromCleaned(cleaned: string, fallback: string): string {
 export const channelMergeKey = (rawName: string, rules: NameCleanerRule[] = []): string => keyFromCleaned(cleanWith(rawName, compileRules(rules)), rawName);
 
 export function routeRank(r: ChannelRoute, maxLatencyMs: number = LIMITS.LATENCY_DEFAULT_MS): number {
-  const slow = r.latencyMs !== undefined && maxLatencyMs > 0 && r.latencyMs > maxLatencyMs;
-  const tierBias = r.sourceTier === 1 ? -5000 : r.sourceTier === 3 ? 4000 : 0;
-  const h = r.health === 'offline' ? 9000 : slow ? 6500 : r.health === 'healthy' ? 0 : r.health === 'degraded' ? 450 : 900;
-  const q = r.quality === '4K' ? 0 : r.quality === '1080P' ? 100 : r.quality === 'HD' ? 200 : r.quality === 'SD' ? 300 : 250;
-  const br = r.bitrateKbps ? -Math.min(90, Math.floor(r.bitrateKbps / 200)) : 0;
-  return (r.health === 'offline' ? 0 : tierBias) + h + q + br + Math.min(r.latencyMs ?? 600, 4000) * 0.45;
+  const lat = r.latencyMs;
+  const overLat = lat !== undefined && maxLatencyMs > 0 && lat > maxLatencyMs;
+  const tierBias = r.health === 'offline' ? 0 : r.sourceTier === 1 ? -20_000 : r.sourceTier === 3 ? 8000 : 0;
+  const band = r.health === 'offline' ? 20_000 : overLat ? 12_000 : r.health === 'healthy' || (r.health === 'degraded' && (lat ?? 0) <= 1200) ? 0 : r.health === 'degraded' ? 3000 : 6000;
+  const q = r.quality === '4K' ? 0 : r.quality === '1080P' ? 180 : r.quality === 'HD' ? 420 : r.quality === 'SD' ? 680 : 520;
+  const br = r.bitrateKbps ? -Math.min(150, Math.floor(r.bitrateKbps / 100)) : 0;
+  return tierBias + band + q + br + Math.min(lat ?? 500, 4000) * 0.04;
 }
 
 export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>, preferredRouteByKey: Record<string, string>, cleanerRules: NameCleanerRule[], maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL, maxLatencyMs: number = LIMITS.LATENCY_DEFAULT_MS): MergedChannel[] {
@@ -91,9 +92,7 @@ export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>,
   const out: MergedChannel[] = [];
   for (const [key, { cleaned, list }] of buckets) {
     if (list.length > 1) list.sort((a, b) => routeRank(a, maxLatencyMs) - routeRank(b, maxLatencyMs));
-    const fast = maxLatencyMs > 0 ? list.filter((r) => r.health !== 'offline' && (r.latencyMs === undefined || r.latencyMs <= maxLatencyMs)) : [];
-    const pool = fast.length > 0 && fast.length < list.length ? fast : list;
-    const capped = pool.length > maxRoutes ? pool.slice(0, maxRoutes) : pool;
+    const capped = list.length > maxRoutes ? list.slice(0, maxRoutes) : list;
     const prefId = preferredRouteByKey[key];
     let primary = capped[0];
     const [qualities, logoCandidates]: [string[], string[]] = [[], []];
