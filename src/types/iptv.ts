@@ -38,5 +38,5 @@ export interface GlobalHeadersConfig { userAgent: string; customHeaders: string;
 export interface PlayerSettings {
   osdTimeoutSec: number; osdOpacity: number; showChannelNumbers: boolean; showGuidePreview: boolean;
   enableLiveCardPreview: boolean; playbackSpeed: number; volume: number; muted: boolean;
-  retryDelaySec: number; maxRetriesPerRoute: number; fsrMode?: FsrFilterMode; udpxyBase?: string;
+  retryDelaySec: number; maxRetriesPerRoute: number; fsrMode?: FsrFilterMode; udpxyBase?: string; filterAds?: boolean; maxLatencyMs?: number;
 }

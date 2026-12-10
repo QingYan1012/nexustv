@@ -5,7 +5,7 @@ import test from 'node:test';
 import { sanitizeMediaUrl } from '../../contracts.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
-import { mergeChannels } from '../channelMerge.ts';
+import { isAdChannel, mergeChannels } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
 import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
@@ -60,4 +60,23 @@ test('UDP/RTP multicast parsing, udpxy rewriting, V4 presets, and sourceTier com
   assert.ok(proxied.includes(encodeURIComponent('http://221.221.137.78:8000/tsfile/live/0001_1.m3u8?key=txiptv')));
   assert.ok(proxied.includes('ua=AptvPlayer'));
   assert.equal(buildPlayableUrl('rtp://239.9.9.9:8000', undefined, undefined, 'http://127.0.0.1:19880', 'http://127.0.0.1:19880'), 'http://127.0.0.1:19880/rtp/239.9.9.9:8000');
+});
+
+test('Automatic ad/shopping channel filter and high-latency route pruning & ranking', () => {
+  for (const ad of ['快乐购', '浙江好易购', '家有购物', '可可昕 - 【购买入口】', '免费订阅：请勿贩卖', '更新日期', '加群防失联']) {
+    assert.equal(isAdChannel(ad, '其他频道', 'http://example.com/1.m3u8'), true, `Should block ad channel: ${ad}`);
+  }
+  for (const ok of ['CCTV-1', 'CCTV-2 财经', '东方卫视', '商丘1新闻综合', '第一财经', '意大利 · TG Norba 24']) {
+    assert.equal(isAdChannel(ok, '卫视频道', 'http://example.com/2.m3u8'), false, `Should keep legit channel: ${ok}`);
+  }
+  assert.equal(isAdChannel('CCTV-1', '央视频道', 'http://example.com/live/placard.ts'), true);
+
+  const mixedLatency: ChannelRoute[] = [
+    { id: 'slow-4k', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 4K', url: 'http://example.com/slow4k.m3u8', group: '央视频道', quality: '4K', health: 'degraded', latencyMs: 2650 },
+    { id: 'mid-1080', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 1080P', url: 'http://example.com/mid.m3u8', group: '央视频道', quality: '1080P', health: 'degraded', latencyMs: 1350 },
+    { id: 'fast-1080', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 1080P', url: 'http://example.com/fast.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 240 },
+  ];
+  const merged = mergeChannels(mixedLatency, new Set(), {}, [], 20, 2000);
+  assert.equal(merged[0].primary.id, 'fast-1080');
+  assert.deepEqual(merged[0].routes.map((r) => r.id), ['fast-1080', 'mid-1080']);
 });

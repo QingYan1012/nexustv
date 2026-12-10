@@ -11,7 +11,7 @@ import { formatTimeHM } from '../utils/epgParser';
 export const LiveTvPage: React.FC = () => {
   const {
     favorites, hiddenGroups, liveViewMode, tvMode, playerSettings, globalHeaders, activeChannelKey, activeRoute, activePlayUrl,
-    getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel,
+    getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, probeChannelRoutes, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel,
   } = useAppStore();
 
   const [selectedGroup, setSelectedGroup] = useState('ALL');
@@ -57,7 +57,7 @@ export const LiveTvPage: React.FC = () => {
     return rows;
   }, [filtered, liveViewMode]);
 
-  const handleRowActivate = (ch: MergedChannel) => { setSelectedKey(ch.key); if (!isSplitPane || tvMode) playChannel(ch); };
+  const handleRowActivate = (ch: MergedChannel) => { setSelectedKey(ch.key); void probeChannelRoutes(ch.key, false); if (!isSplitPane || tvMode) playChannel(ch); };
   const canPreviewVideo = isSplitPane && playerSettings.enableLiveCardPreview && !activePlayUrl && Boolean(previewChannel);
   const listHeightClass = isSplitPane ? 'h-[calc(100dvh-10.5rem)]' : 'h-[calc(100dvh-13rem)]';
 

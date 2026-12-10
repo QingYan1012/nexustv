@@ -6,6 +6,9 @@ interface CompiledRule { re?: RegExp; lit?: string; rep: string; }
 const NOISE_RE = /(\[[^\]]*\]|\([^)]*\)|【[^】]*】|\b(?:4k|8k|uhd|fhd|hd|sd|1080p|720p|50fps|60fps|hevc|h265|ipv6|ipv4)\b|高清|超清|标清|蓝光|备用\d*|线路\d*|频道|综合)/gi;
 const CCTV_RE = /^cctv[\s\-_]*0*(\d+\+?)/;
 const COMPACT_RE = /[\s\-_|·•:：]+/g;
+const AD_NAME_RE = /广告|电视购物|购物频道|商城|带货|卖货|购买入口|淘宝|拼多多|京东购物|快乐购|好易购|好享购|家有购|东方购|央广购|风尚购|优购物?|聚鲨|三佳购|星空购|宜家购|环球奇观|免费订阅|请勿贩卖|严禁贩卖|倒卖|更新日期|更新时间|到期时间|防失联|防迷路|永久地址|最新地址|备用网址|微信号|微信群|公众号|qq群|加群|电报群|tg群|telegram|联系客服|扫码|刷单|兼职|博彩|棋牌|新葡京|威尼斯人|太阳城|六合彩|试看频道|测试频道|宣传片|温馨提示|频道公告|维护通知/i;
+const AD_URL_RE = /\/(?:ad|ads|guanggao|placard|testcard|offline|expired|promo|banner)(?:[._/-]|$)/i;
+export const isAdChannel = (name: string, group = '', url = ''): boolean => AD_NAME_RE.test(name) || AD_NAME_RE.test(group) || AD_URL_RE.test(url);
 
 function compileRules(rules: NameCleanerRule[]): CompiledRule[] {
   const out: CompiledRule[] = [];
@@ -62,15 +65,16 @@ function keyFromCleaned(cleaned: string, fallback: string): string {
 
 export const channelMergeKey = (rawName: string, rules: NameCleanerRule[] = []): string => keyFromCleaned(cleanWith(rawName, compileRules(rules)), rawName);
 
-export function routeRank(r: ChannelRoute): number {
+export function routeRank(r: ChannelRoute, maxLatencyMs: number = LIMITS.LATENCY_DEFAULT_MS): number {
+  const slow = r.latencyMs !== undefined && maxLatencyMs > 0 && r.latencyMs > maxLatencyMs;
   const tierBias = r.sourceTier === 1 ? -5000 : r.sourceTier === 3 ? 4000 : 0;
-  const h = r.health === 'healthy' ? 0 : r.health === 'unknown' ? 1000 : r.health === 'degraded' ? 2000 : 9000;
+  const h = r.health === 'offline' ? 9000 : slow ? 6500 : r.health === 'healthy' ? 0 : r.health === 'degraded' ? 450 : 900;
   const q = r.quality === '4K' ? 0 : r.quality === '1080P' ? 100 : r.quality === 'HD' ? 200 : r.quality === 'SD' ? 300 : 250;
   const br = r.bitrateKbps ? -Math.min(90, Math.floor(r.bitrateKbps / 200)) : 0;
-  return (r.health === 'offline' ? 0 : tierBias) + h + q + br + Math.min(r.latencyMs ?? 500, 999) * 0.1;
+  return (r.health === 'offline' ? 0 : tierBias) + h + q + br + Math.min(r.latencyMs ?? 600, 4000) * 0.45;
 }
 
-export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>, preferredRouteByKey: Record<string, string>, cleanerRules: NameCleanerRule[], maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL): MergedChannel[] {
+export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>, preferredRouteByKey: Record<string, string>, cleanerRules: NameCleanerRule[], maxRoutes = LIMITS.MAX_ROUTES_PER_CHANNEL, maxLatencyMs: number = LIMITS.LATENCY_DEFAULT_MS): MergedChannel[] {
   const compiled = compileRules(cleanerRules);
   const nameCache = new Map<string, [string, string]>();
   const buckets = new Map<string, { cleaned: string; list: ChannelRoute[]; urls: Set<string> }>();
@@ -86,8 +90,10 @@ export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>,
   }
   const out: MergedChannel[] = [];
   for (const [key, { cleaned, list }] of buckets) {
-    if (list.length > 1) list.sort((a, b) => routeRank(a) - routeRank(b));
-    const capped = list.length > maxRoutes ? list.slice(0, maxRoutes) : list;
+    if (list.length > 1) list.sort((a, b) => routeRank(a, maxLatencyMs) - routeRank(b, maxLatencyMs));
+    const fast = maxLatencyMs > 0 ? list.filter((r) => r.health !== 'offline' && (r.latencyMs === undefined || r.latencyMs <= maxLatencyMs)) : [];
+    const pool = fast.length > 0 && fast.length < list.length ? fast : list;
+    const capped = pool.length > maxRoutes ? pool.slice(0, maxRoutes) : pool;
     const prefId = preferredRouteByKey[key];
     let primary = capped[0];
     const [qualities, logoCandidates]: [string[], string[]] = [[], []];

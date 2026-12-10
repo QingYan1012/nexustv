@@ -7,7 +7,7 @@ import type {
   NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem,
   SourceTier, ThemeMode, WatchHistoryItem,
 } from '../types/iptv';
-import { mergeChannels, normalizeStreamUrl } from '../utils/channelMerge';
+import { isAdChannel, mergeChannels, normalizeStreamUrl } from '../utils/channelMerge';
 import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
 import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackChannelsCompact, unpackEpgCompact } from '../utils/idbStorage';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
@@ -21,7 +21,7 @@ const DEFAULT_HEADERS: GlobalHeadersConfig = { userAgent: '', customHeaders: '' 
 const DEFAULT_SETTINGS: PlayerSettings = {
   osdTimeoutSec: 5, osdOpacity: 0.78, showChannelNumbers: true, showGuidePreview: true,
   enableLiveCardPreview: true, playbackSpeed: 1.0, volume: 0.8, muted: false,
-  retryDelaySec: 5, maxRetriesPerRoute: 3, fsrMode: 'off', udpxyBase: '',
+  retryDelaySec: 4, maxRetriesPerRoute: 2, fsrMode: 'off', udpxyBase: '', filterAds: true, maxLatencyMs: LIMITS.LATENCY_DEFAULT_MS,
 };
 const DEFAULT_SERVICES: ScriptServiceItem[] = [
   { id: 'svc-demo-proxy', name: '本地 IPTV 聚合代理服务', command: 'python', args: '-m http.server 35455', port: 35455, lanEnabled: false, running: false, playlistEndpoint: '/live.m3u' },
@@ -88,7 +88,7 @@ export interface AppStore extends AppStateData {
   addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string; tier?: SourceTier }) => Promise<void>;
   addXtreamSource: (p: { name: string; host: string; username: string; password: string }) => Promise<void>;
   refreshSource: (id: string) => Promise<void>; refreshEpgFromUrl: (url: string) => Promise<number>; oneClickRefreshEpg: () => Promise<number>;
-  hydrateLargeData: () => Promise<void>; runHealthProbe: (limit?: number) => Promise<void>; importSelectedIndexChannels: (chs: ChannelRoute[]) => void;
+  hydrateLargeData: () => Promise<void>; runHealthProbe: (limit?: number) => Promise<void>; probeChannelRoutes: (channelKey: string, autoSwitch?: boolean) => Promise<void>; importSelectedIndexChannels: (chs: ChannelRoute[]) => void;
   updateGlobalHeaders: (patch: Partial<GlobalHeadersConfig>) => void;
   addCleanerRule: (r: Omit<NameCleanerRule, 'id'>) => void; toggleCleanerRule: (id: string) => void; removeCleanerRule: (id: string) => void;
   updatePlayerSettings: (patch: Partial<PlayerSettings>) => void;
@@ -104,6 +104,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   let timer: number | null = null;
   let savedChRef: ChannelRoute[] | null = init.channels ?? null;
   let pinFails = 0;
+  const probedKeyAt = new Map<string, number>();
 
   const persistNow = () => {
     if (timer !== null) window.clearTimeout(timer);
@@ -114,7 +115,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(PERSIST_KEYS.map((k) => [k, s[k]])))); } catch { /* quota */ }
     }, 350);
   };
-
   const fetchMirrored = async (url: string): Promise<string> => {
     const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
     const ua = get().globalHeaders.userAgent || undefined;
@@ -122,11 +122,11 @@ export const useAppStore = create<AppStore>((set, get) => {
     for (const c of buildRegionMirrors(url, region)) { try { return await fetchNativeOrWeb(c, ua); } catch (e) { lastErr = e; } }
     throw lastErr ?? new Error('无法拉取远程订阅');
   };
-
   const verifyRoutes = async (raw: ChannelRoute[], label: string, maxVerify = LIMITS.MAX_VERIFY_ON_IMPORT): Promise<ChannelRoute[]> => {
-    const { networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport, globalHeaders } = get();
-    const region = resolveEffectiveRegion(networkRegion, detectedRegion);
-    const compat = pruneOfflineOnImport ? raw.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || c.sourceTier === 1 || isRouteCompatibleWithRegion(c.url, region)) : raw;
+    const { networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport, globalHeaders, playerSettings } = get();
+    const [region, maxLat, noAds] = [resolveEffectiveRegion(networkRegion, detectedRegion), playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, playerSettings.filterAds !== false];
+    const clean = noAds ? raw.filter((c) => !isAdChannel(c.name, c.group, c.url)) : raw;
+    const compat = pruneOfflineOnImport ? clean.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || c.sourceTier === 1 || isRouteCompatibleWithRegion(c.url, region)) : clean;
     if (!verifyOnImport || !compat.length) return compat;
     const head = Math.min(compat.length, maxVerify);
     set({ importVerifyStatus: `${label} 批量测活 (0/${head})...` });
@@ -134,13 +134,12 @@ export const useAppStore = create<AppStore>((set, get) => {
     const updated = compat.map((r, i) => {
       if (/^(udp|rtp):\/\//i.test(r.url)) return r;
       const o = i < head ? outcomes[i] : undefined;
-      return !o || o.skipped ? r : { ...r, health: (o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline') as ChannelRoute['health'], latencyMs: o.latencyMs };
+      return !o || o.skipped ? r : { ...r, health: (o.ok && (maxLat <= 0 || o.latencyMs <= maxLat) ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline') as ChannelRoute['health'], latencyMs: o.latencyMs };
     });
     set({ importVerifyStatus: null });
     const pruned = pruneOfflineOnImport ? updated.filter((r) => r.health !== 'offline') : updated;
     return pruned.length ? pruned : updated;
   };
-
   const syncM3uContent = async (id: string, title: string, content: string, epgHint?: string, urlHint?: string, tier?: SourceTier) => {
     const effTier = tier ?? get().sources.find((x) => x.id === id)?.tier ?? 2;
     const parsed = parseM3U(content, id, title, effTier);
@@ -158,20 +157,16 @@ export const useAppStore = create<AppStore>((set, get) => {
     persistNow();
     return finalEpg;
   };
-
   const getEnabledChannels = memoDeps(() => {
-    const tierMap = new Map(get().sources.filter((s) => s.enabled).map((s) => [s.id, s.tier ?? 2]));
-    return get().channels.filter((c) => tierMap.has(c.sourceId)).map((c) => (c.sourceTier === tierMap.get(c.sourceId) ? c : { ...c, sourceTier: tierMap.get(c.sourceId) }));
-  }, () => [get().sources, get().channels]);
-
+    const [tierMap, noAds] = [new Map(get().sources.filter((s) => s.enabled).map((s) => [s.id, s.tier ?? 2])), get().playerSettings.filterAds !== false];
+    return get().channels.filter((c) => tierMap.has(c.sourceId) && (!noAds || !isAdChannel(c.name, c.group, c.url))).map((c) => (c.sourceTier === tierMap.get(c.sourceId) ? c : { ...c, sourceTier: tierMap.get(c.sourceId) }));
+  }, () => [get().sources, get().channels, get().playerSettings.filterAds]);
   const getMergedChannels = memoDeps(
-    () => mergeChannels(getEnabledChannels(), new Set(get().favorites), get().preferredRouteByKey, get().cleanerRules),
-    () => [getEnabledChannels(), get().favorites, get().preferredRouteByKey, get().cleanerRules],
+    () => mergeChannels(getEnabledChannels(), new Set(get().favorites), get().preferredRouteByKey, get().cleanerRules, LIMITS.MAX_ROUTES_PER_CHANNEL, get().playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS),
+    () => [getEnabledChannels(), get().favorites, get().preferredRouteByKey, get().cleanerRules, get().playerSettings.maxLatencyMs],
   );
-
   const getGroups = memoDeps(() => {
-    const hidden = new Set(get().hiddenGroups);
-    const counts = new Map<string, number>();
+    const [hidden, counts] = [new Set(get().hiddenGroups), new Map<string, number>()];
     for (const m of getMergedChannels()) counts.set(m.group, (counts.get(m.group) ?? 0) + 1);
     return Array.from(counts, ([name, count]) => ({ name, count, hidden: hidden.has(name) }));
   }, () => [getMergedChannels(), get().hiddenGroups]);
@@ -221,7 +216,6 @@ export const useAppStore = create<AppStore>((set, get) => {
         set({ detectedRegion: /Shanghai|Chongqing|Harbin|Urumqi/i.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') ? 'cn' : 'overseas' });
       } catch { /* ignore */ }
     },
-
     runDueSilentRefreshes: async () => {
       const now = Date.now();
       let refreshedAny = false;
@@ -232,7 +226,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (get().epgIndex.size <= 100 || now - (get().epgUpdatedAt ?? 0) >= 6 * 3600_000) { try { await get().oneClickRefreshEpg(); } catch { /* next */ } }
       if (refreshedAny) void get().runHealthProbe(60);
     },
-
     syncAllSourcesAndEpg: async () => {
       if (get().syncingAll) return { channels: getMergedChannels().length, epg: get().epgIndex.size };
       set({ syncingAll: true });
@@ -243,7 +236,6 @@ export const useAppStore = create<AppStore>((set, get) => {
         return { channels: getMergedChannels().length, epg: get().epgIndex.size };
       } finally { set({ syncingAll: false }); }
     },
-
     autoDiscoverOpenSources: async () => {
       if (get().discoverProgress?.running) return;
       const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
@@ -290,6 +282,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         activePlayUrl: catchup ? buildCatchupUrl(chosen, catchup) : chosen.url, isFullscreenPlayer: fullscreen, isPlaying: true,
         history: [entry, ...s.history.filter((h) => h.channelKey !== merged.key)].slice(0, LIMITS.MAX_HISTORY_ITEMS),
       }));
+      if (!route && !catchup && !get().preferredRouteByKey[merged.key] && merged.routes.length > 1) void get().probeChannelRoutes(merged.key, true);
       persistNow();
     },
 
@@ -297,17 +290,14 @@ export const useAppStore = create<AppStore>((set, get) => {
       const clean = sanitizeMediaUrl(rawUrl.split('$')[0]);
       if (!clean) return false;
       const route: ChannelRoute = { id: `direct-${Date.now()}`, sourceId: 'direct', sourceName: '剪贴板/扫码直连', sourceTier: 1, name: title, url: clean, group: '直连流', health: 'healthy' };
-      const merged: MergedChannel = { key: route.id, displayName: title, primary: route, routes: [route], qualities: [], logoCandidates: [], group: '直连流', isFavorite: false, searchKey: title.toLowerCase() };
-      get().playChannel(merged, route, undefined, true);
+      get().playChannel({ key: route.id, displayName: title, primary: route, routes: [route], qualities: [], logoCandidates: [], group: '直连流', isFavorite: false, searchKey: title.toLowerCase() }, route, undefined, true);
       return true;
     },
-
     switchRoute: (key, route) => {
       const cu = get().activeCatchupProgram;
       set((s) => ({ activeRoute: route, activePlayUrl: cu ? buildCatchupUrl(route, cu) : route.url, isPlaying: true, preferredRouteByKey: { ...s.preferredRouteByKey, [key]: route.id } }));
       persistNow();
     },
-
     cycleRoute: (step = 1) => {
       const { activeChannelKey, activeRoute } = get();
       const merged = activeChannelKey ? getMergedChannels().find((m) => m.key === activeChannelKey) : undefined;
@@ -317,7 +307,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       get().switchRoute(merged.key, next);
       return next;
     },
-
     autoFailoverRoute: () => {
       const { activeChannelKey, activeRoute } = get();
       const merged = activeChannelKey ? getMergedChannels().find((m) => m.key === activeChannelKey) : undefined;
@@ -327,7 +316,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       set((s) => ({ channels: s.channels.map((c) => (c.id === activeRoute.id ? { ...c, health: 'offline' } : c)), activeRoute: next, activePlayUrl: next.url, isPlaying: true }));
       return true;
     },
-
     stopPlayback: () => set({ activeChannelKey: null, activeRoute: null, activeCatchupProgram: null, activePlayUrl: null, isFullscreenPlayer: false, isPlaying: false }),
     setFullscreenPlayer: (isFullscreenPlayer) => set({ isFullscreenPlayer }),
     setIsPlaying: (isPlaying) => set({ isPlaying }),
@@ -337,33 +325,20 @@ export const useAppStore = create<AppStore>((set, get) => {
       const cur = m.findIndex((x) => x.key === get().activeChannelKey);
       get().playChannel(m[cur === -1 ? 0 : (cur + (dir === 'next' ? 1 : -1) + m.length) % m.length]);
     },
-
     toggleInstantRecording: async () => {
       const { activeRecordingId, activeRoute, activePlayUrl } = get();
-      if (activeRecordingId) {
-        const info = await stopDvrUnified(activeRecordingId);
-        set({ activeRecordingId: null, activeRecordingPath: null });
-        return info?.path ? `录像已保存：${info.path}` : '已停止录像';
-      }
+      if (activeRecordingId) { const info = await stopDvrUnified(activeRecordingId); set({ activeRecordingId: null, activeRecordingPath: null }); return info?.path ? `录像已保存：${info.path}` : '已停止录像'; }
       if (!activeRoute || !activePlayUrl) return '无正在播放的直播流';
-      const id = `dvr-${Date.now()}`;
-      const info = await startDvrUnified(id, activeRoute.name, activePlayUrl);
+      const id = `dvr-${Date.now()}`; const info = await startDvrUnified(id, activeRoute.name, activePlayUrl);
       set({ activeRecordingId: id, activeRecordingPath: info.path });
       return `开始录制 → ${info.path}`;
     },
-
     toggleScheduleRecording: (ch, prog) => {
-      const id = `${ch.key}-${prog.start}`;
-      const exists = get().scheduledRecordings.some((r) => r.id === id);
-      set((s) => ({
-        scheduledRecordings: exists
-          ? s.scheduledRecordings.filter((r) => r.id !== id)
-          : [...s.scheduledRecordings, { id, channelKey: ch.key, channelName: ch.displayName, url: ch.primary.url, title: prog.title, start: prog.start, end: prog.end, status: 'pending' }],
-      }));
+      const [id, exists] = [`${ch.key}-${prog.start}`, get().scheduledRecordings.some((r) => r.id === `${ch.key}-${prog.start}`)];
+      set((s) => ({ scheduledRecordings: exists ? s.scheduledRecordings.filter((r) => r.id !== id) : [...s.scheduledRecordings, { id, channelKey: ch.key, channelName: ch.displayName, url: ch.primary.url, title: prog.title, start: prog.start, end: prog.end, status: 'pending' }] }));
       persistNow();
       return !exists;
     },
-
     tickScheduledRecordings: async (now = Date.now()) => {
       const list = get().scheduledRecordings;
       if (!list.length) return;
@@ -496,6 +471,23 @@ export const useAppStore = create<AppStore>((set, get) => {
       set((s) => ({ probing: false, probeProgress: { done: targets.length, total: targets.length }, channels: map.size ? s.channels.map((c) => (map.has(c.id) ? { ...c, ...map.get(c.id)! } : c)) : s.channels }));
       if (map.size) persistNow();
     },
+    probeChannelRoutes: async (channelKey, autoSwitch = false) => {
+      const now = Date.now();
+      if ((probedKeyAt.get(channelKey) ?? 0) > now - 90_000) return;
+      const targets = (getMergedChannels().find((m) => m.key === channelKey)?.routes ?? []).filter((r) => /^https?:\/\//i.test(r.url));
+      if (!targets.length) return;
+      probedKeyAt.set(channelKey, now);
+      const [maxLat, outcomes, map] = [get().playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, await probeUrlsBatchUnified(targets.map((t) => t.url), get().globalHeaders.userAgent || 'NexusTV/0.6.0', 8), new Map<string, { health: ChannelRoute['health']; latencyMs: number }>()];
+      targets.forEach((t, i) => { const o = outcomes[i]; if (o && !o.skipped) map.set(t.id, { health: o.ok ? (o.latencyMs < 900 ? 'healthy' : 'degraded') : 'offline', latencyMs: o.latencyMs }); });
+      if (!map.size) return;
+      set((s) => ({ channels: s.channels.map((c) => (map.has(c.id) ? { ...c, ...map.get(c.id)! } : c)) }));
+      if (autoSwitch && get().activeChannelKey === channelKey && !get().activeCatchupProgram) {
+        const [cur, fresh] = [get().activeRoute, getMergedChannels().find((m) => m.key === channelKey)];
+        const [cs, best] = [cur ? map.get(cur.id) : undefined, fresh?.routes.find((r) => r.health !== 'offline' && (r.latencyMs ?? 0) <= maxLat) ?? fresh?.routes[0]];
+        if (best && cur && best.id !== cur.id && (cs?.health === 'offline' || (cs && cs.latencyMs > maxLat) || (cs && cs.latencyMs >= 950 && (best.latencyMs ?? 9999) + 450 < cs.latencyMs))) set({ activeRoute: best, activePlayUrl: best.url });
+      }
+      persistNow();
+    },
 
     importSelectedIndexChannels: (selected) => {
       if (!selected.length) return;
@@ -519,8 +511,9 @@ export const useAppStore = create<AppStore>((set, get) => {
         const next = { ...s.playerSettings, ...patch };
         next.osdTimeoutSec = clampNum(next.osdTimeoutSec, LIMITS.OSD_MIN_SEC, LIMITS.OSD_MAX_SEC, 5);
         next.osdOpacity = clampNum(next.osdOpacity, LIMITS.OSD_MIN_OPACITY, LIMITS.OSD_MAX_OPACITY, 0.78);
-        next.retryDelaySec = clampNum(next.retryDelaySec, LIMITS.RETRY_MIN_SEC, LIMITS.RETRY_MAX_SEC, 5);
-        next.maxRetriesPerRoute = clampNum(next.maxRetriesPerRoute, 1, LIMITS.RETRY_MAX_COUNT, 3);
+        next.retryDelaySec = clampNum(next.retryDelaySec, LIMITS.RETRY_MIN_SEC, LIMITS.RETRY_MAX_SEC, 4);
+        next.maxRetriesPerRoute = clampNum(next.maxRetriesPerRoute, 1, LIMITS.RETRY_MAX_COUNT, 2);
+        next.maxLatencyMs = clampNum(next.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS, LIMITS.LATENCY_MIN_MS, LIMITS.LATENCY_MAX_MS, LIMITS.LATENCY_DEFAULT_MS);
         next.volume = clampNum(next.volume, 0, 1, 0.8);
         return { playerSettings: next };
       });

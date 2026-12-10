@@ -38,6 +38,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         const hls = new Hls({
           enableWorker: true, lowLatencyMode: false, backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
           maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC, maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC, maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
+          manifestLoadingTimeOut: 4500, levelLoadingTimeOut: 4500, fragLoadingTimeOut: 6000, manifestLoadingMaxRetry: 1, fragLoadingMaxRetry: 1,
         });
         hlsRef.current = hls;
         hls.loadSource(playableUrl);
