@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import Hls from 'hls.js';
 import { LIMITS } from '../contracts';
 import type { FsrFilterMode } from '../types/iptv';
-import { buildPlayableUrl } from '../utils/tauriBridge';
+import { buildPlayableUrl, getGatewayInfoUnified, isTauriRuntime } from '../utils/tauriBridge';
 
 interface VideoSurfaceProps {
   url: string | null; reloadKey?: number; userAgent?: string; referrer?: string; udpxyBase?: string;
@@ -28,31 +28,36 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     hlsRef.current?.destroy();
     hlsRef.current = null;
 
-    const playableUrl = buildPlayableUrl(url, userAgent, referrer, udpxyBase);
-    const isRawTsOrMcast = /^(udp|rtp):\/\//i.test(url) || /\/(udp|rtp)\/[0-9.]+:\d+/i.test(playableUrl);
-    const useHls = !isRawTsOrMcast && (/\.m3u8(\?|$|#)/i.test(url) || !DIRECT_EXT_RE.test(url)) && Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl');
-    if (useHls) {
-      const hls = new Hls({
-        enableWorker: true, lowLatencyMode: false, backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
-        maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC, maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC, maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
-      });
-      hlsRef.current = hls;
-      hls.loadSource(playableUrl);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => { if (cbRef.current.playing) video.play().catch(() => {}); });
-      hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
-        const lv = hls.levels[data.level];
-        if (lv) cbRef.current.onStats?.({ width: lv.width, height: lv.height, bitrateKbps: Math.round((lv.bitrate || 0) / 1000) });
-      });
-      hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (!data.fatal) return;
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-        else cbRef.current.onStatusChange?.('error', data.details || 'HLS 流加载失败');
-      });
-    } else {
-      video.src = playableUrl;
-      if (cbRef.current.playing) video.play().catch(() => {});
-    }
+    let dead = false;
+    const mount = (gwBase?: string) => {
+      if (dead) return;
+      const playableUrl = buildPlayableUrl(url, userAgent, referrer, udpxyBase, gwBase);
+      const isRawTsOrMcast = /^(udp|rtp):\/\//i.test(url) || /\/(udp|rtp)\/[0-9.]+:\d+/i.test(playableUrl);
+      const useHls = !isRawTsOrMcast && (/\.m3u8(\?|$|#)/i.test(url) || !DIRECT_EXT_RE.test(url)) && Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl');
+      if (useHls) {
+        const hls = new Hls({
+          enableWorker: true, lowLatencyMode: false, backBufferLength: LIMITS.HLS_BACK_BUFFER_SEC,
+          maxBufferLength: LIMITS.HLS_MAX_BUFFER_SEC, maxMaxBufferLength: LIMITS.HLS_MAX_MAX_BUFFER_SEC, maxBufferSize: LIMITS.HLS_MAX_BUFFER_BYTES,
+        });
+        hlsRef.current = hls;
+        hls.loadSource(playableUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => { if (cbRef.current.playing) video.play().catch(() => {}); });
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
+          const lv = hls.levels[data.level];
+          if (lv) cbRef.current.onStats?.({ width: lv.width, height: lv.height, bitrateKbps: Math.round((lv.bitrate || 0) / 1000) });
+        });
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (!data.fatal) return;
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+          else cbRef.current.onStatusChange?.('error', data.details || 'HLS 流加载失败');
+        });
+      } else {
+        video.src = playableUrl;
+        if (cbRef.current.playing) video.play().catch(() => {});
+      }
+    };
+    if (isTauriRuntime()) void getGatewayInfoUnified().then((g) => mount(g?.base_url)); else mount();
 
     const reportDim = () => { if (video.videoWidth > 0) cbRef.current.onStats?.({ width: video.videoWidth, height: video.videoHeight }); };
     const onPlay = () => { cbRef.current.onStatusChange?.('playing'); reportDim(); };
@@ -62,6 +67,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     video.addEventListener('resize', reportDim);
     video.addEventListener('error', onErr);
     return () => {
+      dead = true;
       video.removeEventListener('playing', onPlay);
       video.removeEventListener('loadedmetadata', reportDim);
       video.removeEventListener('resize', reportDim);

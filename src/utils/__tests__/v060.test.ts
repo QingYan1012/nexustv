@@ -8,7 +8,7 @@ import type { ChannelRoute } from '../../types/iptv.ts';
 import { mergeChannels } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
-import { rewriteMulticastUrl } from '../tauriBridge.ts';
+import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -50,7 +50,14 @@ test('UDP/RTP multicast parsing, udpxy rewriting, V4 presets, and sourceTier com
   assert.equal(unpacked?.[0].url, 'rtp://239.1.1.1:5000');
 
   const libRs = fs.readFileSync(path.join(REPO_ROOT, 'src-tauri', 'src', 'lib.rs'), 'utf8');
-  for (const sym of ['strip_rtp_payload', 'get_gateway_info', 'poll_lan_pushes', 'start_dvr_recording', 'stop_dvr_recording', 'list_dvr_recordings']) {
+  for (const sym of ['strip_rtp_payload', 'get_gateway_info', 'poll_lan_pushes', 'start_dvr_recording', 'stop_dvr_recording', 'list_dvr_recordings', 'is_allowed_proxy_url', 'wrap_proxy_url']) {
     assert.ok(libRs.includes(sym), `Rust backend missing v0.6.0 symbol: ${sym}`);
   }
+
+  // Verify Tauri production loopback CORS HLS proxy rewriting without double-proxying local multicast gateway URLs
+  const proxied = buildPlayableUrl('http://221.221.137.78:8000/tsfile/live/0001_1.m3u8?key=txiptv', 'AptvPlayer/1.4', 'http://ref.tv', undefined, 'http://127.0.0.1:19880/');
+  assert.ok(proxied.startsWith('http://127.0.0.1:19880/proxy?'));
+  assert.ok(proxied.includes(encodeURIComponent('http://221.221.137.78:8000/tsfile/live/0001_1.m3u8?key=txiptv')));
+  assert.ok(proxied.includes('ua=AptvPlayer'));
+  assert.equal(buildPlayableUrl('rtp://239.9.9.9:8000', undefined, undefined, 'http://127.0.0.1:19880', 'http://127.0.0.1:19880'), 'http://127.0.0.1:19880/rtp/239.9.9.9:8000');
 });

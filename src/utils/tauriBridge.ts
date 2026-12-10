@@ -37,13 +37,13 @@ export function rewriteMulticastUrl(url: string, udpxyBase?: string): string {
   return gw ? `${gw}/${m[1].toLowerCase()}/${m[2]}` : url;
 }
 
-export function buildPlayableUrl(url: string, userAgent?: string, referrer?: string, udpxyBase?: string): string {
+export function buildPlayableUrl(url: string, userAgent?: string, referrer?: string, udpxyBase?: string, gatewayBase?: string): string {
   const resolved = rewriteMulticastUrl(url, udpxyBase);
-  if (!resolved || !/^https?:\/\//i.test(resolved) || !isDevServerProxyAvailable()) return resolved;
-  const q = new URLSearchParams({ url: resolved });
-  if (userAgent) q.set('ua', userAgent);
-  if (referrer) q.set('ref', referrer);
-  return `/api/proxy?${q.toString()}`;
+  if (!resolved || !/^https?:\/\//i.test(resolved)) return resolved;
+  const gw = (gatewayBase || cachedGateway?.base_url)?.replace(/\/+$/, '');
+  const q = new URLSearchParams({ url: resolved, ...(userAgent ? { ua: userAgent } : {}), ...(referrer ? { ref: referrer } : {}) });
+  if (gw && !resolved.startsWith(gw)) return `${gw}/proxy?${q.toString()}`;
+  return isDevServerProxyAvailable() ? `/api/proxy?${q.toString()}` : resolved;
 }
 
 export async function getGatewayInfoUnified(): Promise<GatewayInfo | null> {

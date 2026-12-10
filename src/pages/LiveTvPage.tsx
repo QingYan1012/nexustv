@@ -19,6 +19,7 @@ export const LiveTvPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [manageGroups, setManageGroups] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [prevState, setPrevState] = useState<{ key: string; idx: number }>({ key: '', idx: 0 });
   const [sheetChannel, setSheetChannel] = useState<MergedChannel | null>(null);
   const [isSplitPane, setIsSplitPane] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 || (window.innerWidth > window.innerHeight && window.innerWidth >= 600) : true);
   const [nowTs] = useState(() => Date.now());
@@ -46,6 +47,7 @@ export const LiveTvPage: React.FC = () => {
 
   const activeIdx = useMemo(() => filtered.findIndex((m) => m.key === (selectedKey ?? activeChannelKey)), [filtered, selectedKey, activeChannelKey]);
   const previewChannel = useMemo(() => filtered.find((m) => m.key === (selectedKey ?? activeChannelKey)) ?? filtered[0], [filtered, selectedKey, activeChannelKey]);
+  const previewRoute = previewChannel ? (previewChannel.routes[prevState.key === previewChannel.key ? prevState.idx % previewChannel.routes.length : 0] ?? previewChannel.primary) : undefined;
   const detailTarget = sheetChannel ?? previewChannel;
   const detailSchedule = useMemo(() => (detailTarget ? getProgramsForChannel(detailTarget.primary).slice(0, 14) : []), [detailTarget, getProgramsForChannel]);
   const gridRows = useMemo(() => {
@@ -154,7 +156,7 @@ export const LiveTvPage: React.FC = () => {
         {isSplitPane && previewChannel && (
           <div className={`glass-panel flex flex-col gap-2.5 overflow-y-auto rounded-3xl p-3.5 ${listHeightClass}`}>
             <div className="relative aspect-video shrink-0 overflow-hidden rounded-2xl bg-black">
-              {canPreviewVideo ? <VideoSurface url={previewChannel.primary.url} userAgent={previewChannel.primary.userAgent || globalHeaders.userAgent || undefined} referrer={previewChannel.primary.referrer} muted playing className="h-full w-full" /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-slate-400">{activePlayUrl ? '正在播放中，点击下方全屏观看' : '实时画面预览已关闭'}</div>}
+              {canPreviewVideo && previewRoute ? <VideoSurface url={previewRoute.url} userAgent={previewRoute.userAgent || globalHeaders.userAgent || undefined} referrer={previewRoute.referrer} udpxyBase={playerSettings.udpxyBase} onStatusChange={(st) => { if (st === 'error' && previewChannel.routes.length > 1) setPrevState((s) => ({ key: previewChannel.key, idx: ((s.key === previewChannel.key ? s.idx : 0) + 1) % previewChannel.routes.length })); }} muted playing className="h-full w-full" /> : <div className="flex h-full items-center justify-center px-3 text-center text-xs text-slate-400">{activePlayUrl ? '正在播放中，点击下方全屏观看' : '实时画面预览已关闭'}</div>}
               <button onClick={() => playChannel(previewChannel)} className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-blue-500"><Play className="h-3.5 w-3.5" fill="currentColor" /> 全屏起播</button>
             </div>
             <div className="flex items-center justify-between gap-2">
