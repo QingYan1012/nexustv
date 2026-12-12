@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS, sanitizeMediaUrl } from '../contracts';
 import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '../data/demoData';
+import { fetchOfficialBatchEpg } from '../data/officialLive';
 import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_STATUS_URL } from '../data/presets';
 import type {
   ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel, NameCleanerRule,
@@ -441,8 +442,11 @@ export const useAppStore = create<AppStore>((set, get) => {
       const rawUrls = [...get().sources.filter((s) => s.enabled && s.epgUrl).flatMap((s) => s.epgUrl!.split(',')), ...dynamicUrls, ...EPG_PRESETS.map((p) => p.url)];
       const urls = Array.from(new Set(rawUrls.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u)))).slice(0, 8);
       const now = Date.now();
-      const settled = await Promise.allSettled(urls.slice(0, 4).map(async (u) => parseXmltv(await fetchMirrored(u)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS)));
-      const batches = settled.flatMap((r) => (r.status === 'fulfilled' && r.value.length > 0 ? [r.value] : []));
+      const [settled, yspProgs] = await Promise.all([
+        Promise.allSettled(urls.slice(0, 4).map(async (u) => parseXmltv(await fetchMirrored(u)).filter((p) => p.end >= now - LIMITS.EPG_PAST_RETENTION_MS && p.start <= now + LIMITS.EPG_FUTURE_HORIZON_MS))),
+        fetchOfficialBatchEpg().catch(() => [] as EpgProgram[]),
+      ]);
+      const batches = [...(yspProgs.length ? [yspProgs] : []), ...settled.flatMap((r) => (r.status === 'fulfilled' && r.value.length > 0 ? [r.value] : []))];
       if (!batches.length) {
         for (const u of urls.slice(4)) { try { const n = await get().refreshEpgFromUrl(u); if (n > 0) return n; } catch { /* next */ } }
         throw new Error('所有 EPG 节点暂不可用');

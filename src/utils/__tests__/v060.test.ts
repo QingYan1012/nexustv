@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { sanitizeMediaUrl } from '../../contracts.ts';
+import { decodeYspProtobufPrograms, findOfficialChannel, officialBackupUrl } from '../../data/officialLive.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
 import { isAdChannel, mergeChannels } from '../channelMerge.ts';
@@ -90,4 +91,20 @@ test('Automatic ad/shopping channel filter and high-latency route pruning & rank
   const m20 = mergeChannels(pool24, new Set(), {}, [], 20, 2000);
   assert.equal(m20[0].routes.length, 20);
   assert.deepEqual(m20[0].routes.slice(0, 6).map((r) => r.id), ['p-18', 'p-19', 'p-20', 'p-21', 'p-22', 'p-23']);
+});
+
+test('Official dual-line tv.cctv.com backup mapping and Yangshipin Protobuf EPG decoder', () => {
+  assert.equal(officialBackupUrl(findOfficialChannel('CCTV-1')!), 'https://tv.cctv.com/live/cctv1/');
+  assert.equal(officialBackupUrl(findOfficialChannel('CCTV-5+')!), 'https://tv.cctv.com/live/cctv5plus/');
+  assert.equal(officialBackupUrl(findOfficialChannel('湖南卫视')!), undefined);
+
+  const enc = new TextEncoder().encode('新闻联播');
+  const vi = (n: number): number[] => { const a: number[] = []; while (n > 127) { a.push((n & 127) | 128); n = Math.floor(n / 128); } a.push(n); return a; };
+  const sub = [0x12, ...vi(enc.length), ...enc, 0x18, ...vi(1765533600), 0x20, ...vi(1765535400)];
+  const pkt = new Uint8Array([0x08, 0xc8, 0x01, 0x12, ...vi(sub.length), ...sub]);
+  const progs = decodeYspProtobufPrograms(pkt, 'CCTV-1');
+  assert.equal(progs.length, 1);
+  assert.equal(progs[0].title, '新闻联播');
+  assert.equal(progs[0].start, 1765533600_000);
+  assert.equal(progs[0].end, 1765535400_000);
 });

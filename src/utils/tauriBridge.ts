@@ -105,7 +105,7 @@ export const castDlnaStream = async (p: { controlUrl: string; streamUrl: string;
 export const startScriptServiceNative = async (p: { id: string; command: string; args: string[] }) => { if (isDesktopTauriRuntime()) await invoke('start_script_service', p); };
 export const stopScriptServiceNative = async (id: string) => { if (isDesktopTauriRuntime()) await invoke('stop_script_service', { id }); };
 export const isNativeEmbedCapable = (): boolean => Boolean(mobileBridge()?.controlOfficialEmbed) || isDesktopTauriRuntime();
-export async function controlOfficialEmbedUnified(p: { action: 'mount' | 'bounds' | 'pure' | 'reload' | 'close'; url?: string; x?: number; y?: number; width?: number; height?: number; pureMode?: boolean }): Promise<void> {
+export async function controlOfficialEmbedUnified(p: { action: 'mount' | 'bounds' | 'pure' | 'reload' | 'close' | 'quality'; url?: string; x?: number; y?: number; width?: number; height?: number; pureMode?: boolean }): Promise<void> {
   const mb = mobileBridge();
   if (mb?.controlOfficialEmbed) { mb.controlOfficialEmbed(p.action, p.url ?? '', p.x ?? 0, p.y ?? 0, p.width ?? 0, p.height ?? 0, p.pureMode ?? true); return; }
   if (isDesktopTauriRuntime()) await invoke('control_official_embed', { action: p.action, url: p.url ?? null, x: p.x ?? null, y: p.y ?? null, width: p.width ?? null, height: p.height ?? null, pureMode: p.pureMode ?? null });
