@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Grid, History, Layers, List, Play, Radio, RefreshCw, Search, Star } from 'lucide-react';
-import { Modal, ScrollStrip } from '../components/Overlays';
+import { ChannelLogo, Modal, ScrollStrip } from '../components/Overlays';
 import { VideoSurface } from '../components/VideoSurface';
 import { VirtualList } from '../components/VirtualList';
 import { findOfficialChannel } from '../data/officialLive';
@@ -10,11 +10,7 @@ import { isAudioCompanion, isMergedAudioChannel } from '../utils/channelMerge';
 import { formatTimeHM } from '../utils/epgParser';
 
 export const LiveTvPage: React.FC = () => {
-  const {
-    favorites, hiddenGroups, liveViewMode, tvMode, playerSettings, globalHeaders, activeChannelKey, activeRoute, activePlayUrl,
-    getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, probeChannelRoutes, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel,
-  } = useAppStore();
-
+  const { favorites, hiddenGroups, liveViewMode, tvMode, playerSettings, globalHeaders, activeChannelKey, activeRoute, activePlayUrl, getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, probeChannelRoutes, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel } = useAppStore();
   const [selectedGroup, setSelectedGroup] = useState('ALL');
   const [quickFilter, setQuickFilter] = useState<'all' | 'hd' | 'online'>('all');
   const [query, setQuery] = useState('');
@@ -27,13 +23,9 @@ export const LiveTvPage: React.FC = () => {
 
   useEffect(() => {
     const sync = () => setIsSplitPane(window.innerWidth >= 1024 || (window.innerWidth > window.innerHeight && window.innerWidth >= 600));
-    window.addEventListener('resize', sync);
-    return () => window.removeEventListener('resize', sync);
+    window.addEventListener('resize', sync); return () => window.removeEventListener('resize', sync);
   }, []);
-
-  const merged = getMergedChannels();
-  const groups = getGroups();
-  const hiddenSet = useMemo(() => new Set(hiddenGroups), [hiddenGroups]);
+  const [merged, groups, hiddenSet] = [getMergedChannels(), getGroups(), useMemo(() => new Set(hiddenGroups), [hiddenGroups])];
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return merged.filter((m) => {
@@ -59,9 +51,7 @@ export const LiveTvPage: React.FC = () => {
   }, [filtered, liveViewMode]);
 
   const handleRowActivate = (ch: MergedChannel) => { setSelectedKey(ch.key); void probeChannelRoutes(ch.key, false); if (!isSplitPane || tvMode) playChannel(ch); };
-  const canPreviewVideo = isSplitPane && playerSettings.enableLiveCardPreview && !activePlayUrl && Boolean(previewChannel);
-  const listHeightClass = isSplitPane ? 'h-[calc(100dvh-10.5rem)]' : 'h-[calc(100dvh-13rem)]';
-
+  const [canPreviewVideo, listHeightClass] = [isSplitPane && playerSettings.enableLiveCardPreview && !activePlayUrl && Boolean(previewChannel), isSplitPane ? 'h-[calc(100dvh-10.5rem)]' : 'h-[calc(100dvh-13rem)]'];
   const renderRouteButtons = (target: MergedChannel) => {
     const off = findOfficialChannel(target.displayName);
     return (
@@ -116,8 +106,8 @@ export const LiveTvPage: React.FC = () => {
                 {row.map((ch, cIdx) => {
                   const isSel = previewChannel?.key === ch.key || activeChannelKey === ch.key;
                   return (
-                    <div key={ch.key} tabIndex={0} data-dpad-item data-dpad-default={rIdx === 0 && cIdx === 0 ? '' : undefined} onClick={() => handleRowActivate(ch)} onDoubleClick={() => playChannel(ch)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playChannel(ch); } }} className={`flex cursor-pointer items-center justify-between rounded-2xl border px-3 py-2 transition ${isSel ? 'border-blue-500/60 bg-blue-600/15' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/30'}`}>
-                      <div className="min-w-0 pr-1.5"><div className="truncate text-xs font-bold">{ch.displayName}</div><div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">{getCurrentProgram(ch.primary)?.title ?? `${ch.routes.length}路 · ${ch.group}`}</div></div>
+                    <div key={ch.key} tabIndex={0} data-dpad-item data-dpad-default={rIdx === 0 && cIdx === 0 ? '' : undefined} onClick={() => handleRowActivate(ch)} onDoubleClick={() => playChannel(ch)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playChannel(ch); } }} className={`flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 py-2 transition ${isSel ? 'border-blue-500/60 bg-blue-600/15' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/30'}`}>
+                      <div className="flex min-w-0 items-center gap-2.5 pr-1"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} /><div className="min-w-0"><div className="truncate text-xs font-bold">{ch.displayName}</div><div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">{getCurrentProgram(ch.primary)?.title ?? `${ch.routes.length}路 · ${ch.group}`}</div></div></div>
                       <button tabIndex={tvMode ? -1 : 0} onClick={(e) => { e.stopPropagation(); playChannel(ch); }} className="shrink-0 rounded-xl bg-blue-600 p-2 text-white hover:bg-blue-500"><Play className="h-3.5 w-3.5" fill="currentColor" /></button>
                     </div>
                   );
@@ -134,6 +124,7 @@ export const LiveTvPage: React.FC = () => {
                   <div className="flex min-w-0 items-center gap-2">
                     {playerSettings.showChannelNumbers && <span className="w-6 shrink-0 text-right text-[11px] text-[var(--text-muted)] tabular-nums">{idx + 1}</span>}
                     <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+                    <ChannelLogo name={ch.displayName} logos={ch.logoCandidates} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-bold sm:text-sm">{ch.displayName}</span>
@@ -161,7 +152,7 @@ export const LiveTvPage: React.FC = () => {
               <button onClick={() => playChannel(previewChannel)} className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-blue-500"><Play className="h-3.5 w-3.5" fill="currentColor" /> 全屏起播</button>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0"><h3 className="truncate text-sm font-bold">{previewChannel.displayName}</h3><p className="text-[11px] text-[var(--text-muted)]">{previewChannel.group} · 聚合 {previewChannel.routes.length} 条源 (上限 20 路)</p></div>
+              <div className="flex min-w-0 items-center gap-2.5"><ChannelLogo name={previewChannel.displayName} logos={previewChannel.logoCandidates} /><div className="min-w-0"><h3 className="truncate text-sm font-bold">{previewChannel.displayName}</h3><p className="text-[11px] text-[var(--text-muted)]">{previewChannel.group} · 聚合 {previewChannel.routes.length} 条源 (上限 20 路)</p></div></div>
               {previewChannel.routes.length > 1 && <button onClick={() => playChannel(previewChannel, previewChannel.routes[1])} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-400 hover:bg-cyan-500/25"><RefreshCw className="h-3 w-3" /> 备源起播</button>}
             </div>
             {(previewChannel.routes.length > 1 || Boolean(findOfficialChannel(previewChannel.displayName))) && renderRouteButtons(previewChannel)}
@@ -183,7 +174,7 @@ export const LiveTvPage: React.FC = () => {
         )}
       </div>
 
-      <Modal open={Boolean(sheetChannel)} onClose={() => setSheetChannel(null)} title={sheetChannel ? `${sheetChannel.displayName} · ${sheetChannel.routes.length} 条线路` : ''} maxWidth="max-w-lg">
+      <Modal open={Boolean(sheetChannel)} onClose={() => setSheetChannel(null)} title={sheetChannel ? <><ChannelLogo name={sheetChannel.displayName} logos={sheetChannel.logoCandidates} size="sm" /><span>{sheetChannel.displayName} · {sheetChannel.routes.length} 条线路</span></> : ''} maxWidth="max-w-lg">
         {sheetChannel && (
           <div className="space-y-3">
             <div className="text-xs text-[var(--text-secondary)]">点击任意线路立即切换播放（单频道最高保留 20 条优选线路）：</div>

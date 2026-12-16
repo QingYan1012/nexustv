@@ -3,11 +3,7 @@ import { clampNum, isTvUserAgent, isValidPinFormat, LIMITS, sanitizeMediaUrl } f
 import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '../data/demoData';
 import { fetchOfficialBatchEpg } from '../data/officialLive';
 import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_STATUS_URL } from '../data/presets';
-import type {
-  ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel, NameCleanerRule,
-  NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem,
-  SourceTier, ThemeMode, WatchHistoryItem,
-} from '../types/iptv';
+import type { ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel, NameCleanerRule, NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem, SourceTier, ThemeMode, WatchHistoryItem } from '../types/iptv';
 import { channelMergeKey, isAdChannel, mergeChannels, normalizeStreamUrl, routeRank } from '../utils/channelMerge';
 import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
 import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackChannelsCompact, unpackEpgCompact } from '../utils/idbStorage';
@@ -19,36 +15,17 @@ import { fetchNativeOrWeb, isDevServerProxyAvailable, isTauriRuntime, probeUrlsB
 const STORAGE_KEY = 'nexustv_state_v3';
 const DEFAULT_FAVORITES = ['cctv-1', 'cctv-5', 'cgtn_doc', '4khdr超高清测试台'];
 const DEFAULT_HEADERS: GlobalHeadersConfig = { userAgent: '', customHeaders: '' };
-const DEFAULT_SETTINGS: PlayerSettings = {
-  osdTimeoutSec: 5, osdOpacity: 0.78, showChannelNumbers: true, showGuidePreview: true,
-  enableLiveCardPreview: true, playbackSpeed: 1.0, volume: 0.8, muted: false,
-  retryDelaySec: 4, maxRetriesPerRoute: 2, fsrMode: 'off', udpxyBase: '', filterAds: true, maxLatencyMs: LIMITS.LATENCY_DEFAULT_MS,
-};
-const DEFAULT_SERVICES: ScriptServiceItem[] = [
-  { id: 'svc-demo-proxy', name: '本地 IPTV 聚合代理服务', command: 'python', args: '-m http.server 35455', port: 35455, lanEnabled: false, running: false, playlistEndpoint: '/live.m3u' },
-];
-const PERSIST_KEYS = [
-  'theme', 'tvMode', 'sidebarCompact', 'liveViewMode', 'sources', 'favorites', 'hiddenGroups',
-  'preferredRouteByKey', 'cleanerRules', 'history', 'playerSettings', 'globalHeaders', 'scriptServices',
-  'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText',
-  'epgUpdatedAt', 'scheduledRecordings',
-] as const;
-
+const DEFAULT_SETTINGS: PlayerSettings = { osdTimeoutSec: 5, osdOpacity: 0.78, showChannelNumbers: true, showGuidePreview: true, enableLiveCardPreview: true, playbackSpeed: 1.0, volume: 0.8, muted: false, retryDelaySec: 4, maxRetriesPerRoute: 2, fsrMode: 'off', udpxyBase: '', filterAds: true, maxLatencyMs: LIMITS.LATENCY_DEFAULT_MS };
+const DEFAULT_SERVICES: ScriptServiceItem[] = [{ id: 'svc-demo-proxy', name: '本地 IPTV 聚合代理服务', command: 'python', args: '-m http.server 35455', port: 35455, lanEnabled: false, running: false, playlistEndpoint: '/live.m3u' }];
+const PERSIST_KEYS = ['theme', 'tvMode', 'sidebarCompact', 'liveViewMode', 'sources', 'favorites', 'hiddenGroups', 'preferredRouteByKey', 'cleanerRules', 'history', 'playerSettings', 'globalHeaders', 'scriptServices', 'pinHash', 'pinSalt', 'networkRegion', 'verifyOnImport', 'pruneOfflineOnImport', 'indexPagesText', 'epgUpdatedAt', 'scheduledRecordings'] as const;
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
-function loadPersisted(): Record<string, unknown> {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<string, unknown>; } catch { return {}; }
-}
+function loadPersisted(): Record<string, unknown> { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<string, unknown>; } catch { return {}; } }
 function memoDeps<T>(compute: () => T, getDeps: () => unknown[]): () => T {
-  let prev: unknown[] | null = null;
-  let val!: T;
-  return () => {
-    const next = getDeps();
-    if (!prev || next.some((d, i) => d !== prev![i])) { prev = next; val = compute(); }
-    return val;
-  };
+  let [prev, val]: [unknown[] | null, T | undefined] = [null, undefined];
+  return () => { const next = getDeps(); if (!prev || next.some((d, i) => d !== prev![i])) { prev = next; val = compute(); } return val as T; };
 }
 
 export interface AppStateData {
@@ -466,7 +443,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (epg?.length) patch.epgIndex = buildEpgIndex(epg);
       if (Object.keys(patch).length) set(patch);
     },
-
     runHealthProbe: async (limit = 120) => {
       if (get().probing) return;
       const targets = getEnabledChannels().filter((c) => /^https?:\/\//i.test(c.url)).slice(0, limit);
@@ -497,7 +473,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
       persistNow();
     },
-
     importSelectedIndexChannels: (selected) => {
       if (!selected.length) return;
       const [srcId, srcName] = ['src-public-index', '公开索引精选导入'];
@@ -510,7 +485,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       });
       persistNow();
     },
-
     updateGlobalHeaders: (patch) => { set((s) => ({ globalHeaders: { ...s.globalHeaders, ...patch } })); persistNow(); },
     addCleanerRule: (r) => { const pattern = r.pattern.trim().slice(0, LIMITS.MAX_CLEANER_REGEX_LEN); if (pattern) { set((s) => ({ cleanerRules: [...s.cleanerRules, { ...r, pattern, id: `rule-${Date.now()}` }] })); persistNow(); } },
     toggleCleanerRule: (id) => { set((s) => ({ cleanerRules: s.cleanerRules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)) })); persistNow(); },

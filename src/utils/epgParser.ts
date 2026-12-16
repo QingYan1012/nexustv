@@ -1,25 +1,20 @@
 import { createStringInterner } from '../contracts.ts';
 import type { ChannelRoute, EpgProgram } from '../types/iptv.ts';
 import { channelMergeKey } from './channelMerge.ts';
-
 export interface EpgIndex {
   startSec: Int32Array; durSec: Uint32Array; titleId: Uint32Array; descId: Uint32Array; catId: Uint16Array; chId: Uint16Array;
   spanBounds: Uint32Array; dict: string[]; spans: Map<string, number>; activeStart: Int32Array; activeEnd: Int32Array; activeObjs: Array<EpgProgram | undefined>; size: number;
 }
-
 const EMPTY: EpgProgram[] = [];
 const HM_TABLE = Array.from({ length: 1440 }, (_, m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 let [tzBucket, tzOffsetMs, lastHmEpoch, lastHmVal, lastNowMs, lastNowSec] = [-1, 0, -1, '00:00', -1, 0];
 let [cachedIdx, routeGrpCache]: [EpgIndex | null, WeakMap<object, number>] = [null, new WeakMap()];
-
 const unescapeXml = (s: string): string => s.indexOf('&') === -1 ? s : s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)));
-
 function digits(s: string, off: number, len: number): number {
   let v = 0;
   for (let i = 0; i < len; i++) { const c = s.charCodeAt(off + i) - 48; if (c < 0 || c > 9) return NaN; v = v * 10 + c; }
   return v;
 }
-
 export function parseXmltvTime(raw: string): number {
   let i = 0;
   while (i < raw.length && raw.charCodeAt(i) <= 32) i++;
@@ -58,7 +53,6 @@ function tagText(body: string, tag: string): string | undefined {
   if (s.startsWith('<![CDATA[') && s.endsWith(']]>')) s = s.slice(9, -3).trim();
   return s ? unescapeXml(s) : undefined;
 }
-
 export function parseXmltv(xmlText: string): EpgProgram[] {
   const intern = createStringInterner(32_768);
   const chMap = new Map<string, string>();
@@ -94,7 +88,6 @@ export function parseXmltv(xmlText: string): EpgProgram[] {
   }
   return out;
 }
-
 export function mergeEpgPrograms(lists: EpgProgram[][]): EpgProgram[] {
   if (lists.length <= 1) return lists[0] ?? [];
   const map = new Map<string, EpgProgram>();
@@ -106,7 +99,6 @@ export function mergeEpgPrograms(lists: EpgProgram[][]): EpgProgram[] {
   }
   return Array.from(map.values());
 }
-
 export function buildEpgIndex(programs: EpgProgram[]): EpgIndex {
   const [dict, dictMap]: [string[], Map<string, number>] = [[''], new Map([['', 0]])];
   const idOf = (s?: string): number => {
@@ -142,7 +134,6 @@ export function buildEpgIndex(programs: EpgProgram[]): EpgIndex {
   for (const [alias, low] of aliases) { const g = spans.get(low); if (g !== undefined && !spans.has(alias)) spans.set(alias, g); }
   return { startSec, durSec, titleId, descId, catId, chId, spanBounds, dict, spans, activeStart: new Int32Array(gCount), activeEnd: new Int32Array(gCount), activeObjs: new Array<EpgProgram | undefined>(gCount), size: n };
 }
-
 function resolveGroup(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId' | 'name'>): number {
   if (index.size === 0) return -1;
   if (index !== cachedIdx) { cachedIdx = index; routeGrpCache = new WeakMap(); }
@@ -153,12 +144,10 @@ function resolveGroup(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId' | 'name'>)
   routeGrpCache.set(ch, g);
   return g;
 }
-
 function buildRowObj(index: EpgIndex, row: number, nowMs: number): EpgProgram {
   const [start, end] = [index.startSec[row] * 1000, (index.startSec[row] + index.durSec[row]) * 1000];
   return { id: `${row}`, channelId: index.dict[index.chId[row]], title: index.dict[index.titleId[row]], description: index.dict[index.descId[row]] || undefined, category: index.dict[index.catId[row]] || undefined, start, end, hasCatchup: end < nowMs };
 }
-
 export function lookupChannelPrograms(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId' | 'name'>): EpgProgram[] {
   const g = resolveGroup(index, ch);
   if (g < 0) return EMPTY;
@@ -167,7 +156,6 @@ export function lookupChannelPrograms(index: EpgIndex, ch: Pick<ChannelRoute, 't
   for (let r = s; r < e; r++) out[r - s] = buildRowObj(index, r, now);
   return out;
 }
-
 export function findActiveProgram(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId' | 'name'>, now = Date.now()): EpgProgram | undefined {
   const g = resolveGroup(index, ch);
   if (g < 0) return undefined;
@@ -180,7 +168,6 @@ export function findActiveProgram(index: EpgIndex, ch: Pick<ChannelRoute, 'tvgId
   index.activeStart[g] = index.startSec[cand]; index.activeEnd[g] = index.startSec[cand] + index.durSec[cand]; index.activeObjs[g] = prog;
   return prog;
 }
-
 export function formatTimeHM(epochMs: number): string {
   if (epochMs === lastHmEpoch) return lastHmVal;
   const b = Math.floor(epochMs / 3600_000);
@@ -188,7 +175,6 @@ export function formatTimeHM(epochMs: number): string {
   lastHmEpoch = epochMs; lastHmVal = HM_TABLE[((Math.floor((epochMs - tzOffsetMs) / 60_000) % 1440) + 1440) % 1440];
   return lastHmVal;
 }
-
 export function buildCatchupUrl(route: ChannelRoute, program: EpgProgram): string {
   const [s, e] = [Math.floor(program.start / 1000), Math.floor(program.end / 1000)];
   const [dur, nowSec] = [Math.max(60, e - s), Math.floor(Date.now() / 1000)];

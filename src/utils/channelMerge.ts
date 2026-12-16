@@ -1,8 +1,6 @@
 import { LIMITS } from '../contracts.ts';
 import type { ChannelRoute, MergedChannel, NameCleanerRule } from '../types/iptv.ts';
-
 interface CompiledRule { re?: RegExp; lit?: string; rep: string; }
-
 const NOISE_RE = /(\[[^\]]*\]|\([^)]*\)|【[^】]*】|\b(?:4k|8k|uhd|fhd|hd|sd|1080p|720p|50fps|60fps|hevc|h265|ipv6|ipv4)\b|高清|超清|标清|蓝光|备用\d*|线路\d*|频道|综合)/gi;
 const CCTV_RE = /^cctv[\s\-_]*0*(\d+\+?)/;
 const COMPACT_RE = /[\s\-_|·•:：]+/g;
@@ -10,9 +8,46 @@ const AD_NAME_RE = /广告|电视购物|购物频道|商城|带货|卖货|购买
 const AD_URL_RE = /\/(?:ad|ads|guanggao|placard|testcard|offline|expired|promo|banner)(?:[._/-]|$)/i;
 const AUDIO_NAME_RE = /伴音|半音|广播(?!电视)|电台|纯音频|音频版|(?<!美国)(?<!德国)(?<!俄罗斯)之声|(?:^|[^a-z0-9])(?:fm|am)\s*\d{2,4}(?:\.\d)?(?:[^a-z0-9]|$)/i;
 const AUDIO_URL_RE = /\/audio\/|satellitepull\.cnr\.cn|ngcdn\d*\.cnr\.cn|sk\.cri\.cn|qingting\.fm|xmcdn\.com|ajmide\.com|lizhi\.fm|radiolive|audiolive|sdradio|taiwan-radio\.tw|uforadio\.com|anison\.fm|\/fm\d{2,4}[._/]/i;
+const LOGO_CDN = 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv';
 export const isAdChannel = (name: string, group = '', url = ''): boolean => AD_NAME_RE.test(name) || AD_NAME_RE.test(group) || AD_URL_RE.test(url);
 export const isAudioCompanion = (name: string, group = '', url = ''): boolean => AUDIO_NAME_RE.test(name) || AUDIO_NAME_RE.test(group) || AUDIO_URL_RE.test(url);
 export const isMergedAudioChannel = (m: Pick<MergedChannel, 'displayName' | 'group' | 'routes'>): boolean => AUDIO_NAME_RE.test(m.displayName) || AUDIO_NAME_RE.test(m.group) || (m.routes.length > 0 && m.routes.every((r) => isAudioCompanion(r.name, r.group, r.url)));
+export function rewriteLogoMirror(raw: string): string {
+  const u = raw.trim();
+  if (!u || (!/^https?:\/\//i.test(u) && !u.startsWith('data:')) || /imgur\.com|gitee\.com/i.test(u)) return '';
+  return u.replace(/^https?:\/\/(?:cdn|fastly)\.jsdelivr\.net\/gh\//i, 'https://gcore.jsdelivr.net/gh/').replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(?:refs\/heads\/)?([^/]+)\/(.+)$/i, 'https://gcore.jsdelivr.net/gh/$1/$2@$3/$4').replace(/^https?:\/\/(?:live\.fanmingming\.(?:com|cn)\/tv|epg\.112114\.xyz\/logo)\/(.+)$/i, `${LOGO_CDN}/$1`);
+}
+export function resolveChannelLogos(name: string, logos?: readonly string[]): string[] {
+  const [raw, gcoreFirst, extLater, add] = [name.trim(), [] as string[], [] as string[], (arr: string[], u: string) => { if (u && !arr.includes(u)) arr.push(u); }];
+  for (const l of logos ?? []) { const rw = rewriteLogoMirror(l); if (rw) add(rw.includes('gcore.jsdelivr.net') || rw.startsWith('data:') ? gcoreFirst : extLater, rw); }
+  const cctvM = !/^cc[\s\-_]+tv\b/i.test(raw) ? raw.match(/^cctv[\s\-_]*0*(\d+\+?|[48]k)(?![0-9a-z])/i) : null;
+  if (cctvM) add(gcoreFirst, `${LOGO_CDN}/CCTV${cctvM[1].toUpperCase()}.png`);
+  else if (/^cgtn/i.test(raw)) {
+    const sub = /纪录|doc/i.test(raw) ? 'CGTN纪录' : /法语|fran/i.test(raw) ? 'CGTN法语' : /俄语|rus/i.test(raw) ? 'CGTN俄语' : /阿语|阿拉伯|arab/i.test(raw) ? 'CGTN阿语' : /西语|西班牙|esp|span/i.test(raw) ? 'CGTN西语' : '';
+    if (sub) add(gcoreFirst, `${LOGO_CDN}/${encodeURIComponent(sub)}.png`);
+    add(gcoreFirst, `${LOGO_CDN}/CGTN.png`);
+  } else { const cetvM = raw.match(/^(?:中国教育(?:电视台)?|cetv)[\s\-_]*([1-4])/i); if (cetvM) add(gcoreFirst, `${LOGO_CDN}/CETV${cetvM[1]}.png`); }
+  const satM = raw.replace('福建东南卫视', '东南卫视').match(/([\u4e00-\u9fa5]{2,5}卫视)/);
+  if (satM) add(gcoreFirst, `${LOGO_CDN}/${encodeURIComponent(satM[1])}.png`);
+  if (/凤凰.*(?:中文|资讯|香港)/.test(raw)) add(gcoreFirst, `${LOGO_CDN}/${encodeURIComponent(`凤凰${raw.includes('资讯') ? '资讯' : raw.includes('香港') ? '香港' : '中文'}`)}.png`);
+  const base = raw.replace(NOISE_RE, '').replace(/伴音|半音/g, '').replace(COMPACT_RE, '').trim();
+  const out = [...gcoreFirst, ...extLater];
+  if (base.length >= 2 && base.length <= 10 && /[\u4e00-\u9fa5a-z0-9]/i.test(base)) add(out, `${LOGO_CDN}/${encodeURIComponent(base)}.png`);
+  if (base.includes('翡翠台') && base !== '翡翠台') add(out, `${LOGO_CDN}/${encodeURIComponent('翡翠台')}.png`);
+  return out;
+}
+export function channelBadgeMeta(name: string): { text: string; tone: string } {
+  const s = name.trim();
+  const cm = !/^cc[\s\-_]+tv\b/i.test(s) ? s.match(/^cctv[\s\-_]*0*(\d+\+?|[48]k)/i) : null;
+  if (cm) return { text: cm[1].toUpperCase(), tone: 'from-rose-600 to-red-700' };
+  if (/^cgtn/i.test(s)) return { text: 'CGTN', tone: 'from-blue-600 to-indigo-700' };
+  const sm = s.replace('福建东南卫视', '东南卫视').match(/([\u4e00-\u9fa5]{2})[\u4e00-\u9fa5]*卫视/);
+  if (sm) return { text: sm[1], tone: 'from-indigo-500 to-blue-600' };
+  const clean = s.replace(NOISE_RE, '').replace(/^[\W_]+/, '').trim() || s;
+  const [asc, palettes] = [clean.match(/^[A-Za-z0-9+]{2,4}/), ['from-cyan-600 to-blue-700', 'from-emerald-600 to-teal-700', 'from-violet-600 to-purple-700', 'from-amber-600 to-orange-700', 'from-sky-600 to-indigo-700']];
+  let h = 0; for (let i = 0; i < clean.length; i++) h = (h * 31 + clean.charCodeAt(i)) | 0;
+  return { text: (asc ? asc[0].toUpperCase() : clean.slice(0, 2)), tone: palettes[Math.abs(h) % palettes.length] };
+}
 
 function compileRules(rules: NameCleanerRule[]): CompiledRule[] {
   const out: CompiledRule[] = [];

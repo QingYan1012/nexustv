@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Clock, Database, Download, Eye, Film, Flame, Globe, Lock, Maximize2, Minimize2, Play, Radio, RefreshCw, RotateCcw, Search, Shield, ShieldCheck, Sliders, Smartphone, Sparkles, Star, Tv, Upload } from 'lucide-react';
 import { isValidPinFormat, LIMITS } from '../contracts';
-import { ScrollStrip } from '../components/Overlays';
+import { ChannelLogo, ScrollStrip } from '../components/Overlays';
 import { fetchOfficialBatchEpg, OFFICIAL_LIVE_CATALOG, officialBackupUrl, officialLiveUrl, type OfficialLiveChannel, type OfficialQuality } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute } from '../types/iptv';
@@ -21,7 +21,7 @@ export const DashboardPage: React.FC = () => {
           <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div className="max-w-2xl space-y-2.5">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-300"><Flame className="h-3.5 w-3.5" /> 智能多源聚合 · 按 / 键秒搜 · 数字键 0-9 直达</div>
-              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{spotlight.displayName}</h2>
+              <div className="flex items-center gap-3.5"><ChannelLogo name={spotlight.displayName} logos={spotlight.logoCandidates} size="lg" /><h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{spotlight.displayName}</h2></div>
               <p className="text-xs text-slate-300 sm:text-sm">{spotlightProg ? `正在热播：《${spotlightProg.title}》 — ${spotlightProg.description || spotlight.group}` : `${spotlight.group} · 已聚合 ${spotlight.routes.length} 条高可用线路`}</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <button onClick={() => playChannel(spotlight)} className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500 sm:text-sm"><Play className="h-4 w-4" fill="currentColor" /> 立即播放</button>
@@ -45,7 +45,7 @@ export const DashboardPage: React.FC = () => {
             const prog = getCurrentProgram(ch.primary);
             return (
               <button key={ch.key} onClick={() => playChannel(ch)} className="glass-panel group flex flex-col justify-between rounded-2xl p-3.5 text-left transition hover:border-blue-500/50">
-                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate text-sm font-bold group-hover:text-blue-400">{ch.displayName}</div><div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{ch.group} · {ch.routes.length} 路</div></div>{ch.primary.quality && <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-400">{ch.primary.quality}</span>}</div>
+                <div className="flex items-start justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} /><div className="min-w-0"><div className="truncate text-sm font-bold group-hover:text-blue-400">{ch.displayName}</div><div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{ch.group} · {ch.routes.length} 路</div></div></div>{ch.primary.quality && <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-400">{ch.primary.quality}</span>}</div>
                 <div className="mt-3 truncate text-xs text-[var(--text-secondary)]">{prog ? `直播：${prog.title}` : `延迟：${ch.primary.latencyMs ? `${ch.primary.latencyMs}ms` : '就绪'}`}</div>
               </button>
             );
@@ -58,7 +58,7 @@ export const DashboardPage: React.FC = () => {
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {history.slice(0, 8).map((item) => {
               const target = merged.find((m) => m.key === item.channelKey);
-              return <button key={item.channelKey} onClick={() => target && playChannel(target)} disabled={!target} className="glass-panel flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-left hover:border-blue-500/40 disabled:opacity-50"><div className="min-w-0 pr-2"><div className="truncate text-xs font-bold">{item.channelName}</div><div className="truncate text-[11px] text-[var(--text-muted)]">{item.programTitle || item.group}</div></div><Play className="h-3.5 w-3.5 shrink-0 text-blue-400" /></button>;
+              return <button key={item.channelKey} onClick={() => target && playChannel(target)} disabled={!target} className="glass-panel flex items-center justify-between rounded-2xl px-3 py-2.5 text-left hover:border-blue-500/40 disabled:opacity-50"><div className="flex min-w-0 items-center gap-2.5 pr-2"><ChannelLogo name={item.channelName} logos={target?.logoCandidates ?? (item.logo ? [item.logo] : undefined)} size="sm" /><div className="min-w-0"><div className="truncate text-xs font-bold">{item.channelName}</div><div className="truncate text-[11px] text-[var(--text-muted)]">{item.programTitle || item.group}</div></div></div><Play className="h-3.5 w-3.5 shrink-0 text-blue-400" /></button>;
             })}
           </div>
         </section>
@@ -171,7 +171,7 @@ export const OfficialLivePage: React.FC = () => {
       <div className="grid gap-3 md:grid-cols-[1.2fr_1fr] landscape:sm:grid-cols-[1.15fr_1fr]">
         <div className={officialFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-black text-white' : 'glass-panel sticky top-12 z-20 overflow-hidden rounded-3xl p-3 sm:p-4 md:static'}>
           <div className={`flex flex-wrap items-center justify-between gap-2 ${officialFullscreen ? 'h-10 shrink-0 bg-[#0B0D12]/95 px-3' : 'mb-2.5'}`}>
-            <div className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /><h2 className="truncate text-xs font-bold sm:text-sm">{selected.label}</h2><span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">{useBackup && backupUrl ? '央视网备线' : '央视频秒切'}</span></div>
+            <div className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" /><ChannelLogo name={selected.label} size="sm" /><h2 className="truncate text-xs font-bold sm:text-sm">{selected.label}</h2><span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">{useBackup && backupUrl ? '央视网备线' : '央视频秒切'}</span></div>
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
               {(!useBackup || !backupUrl) && OFFICIAL_Q.map(([q, lb]) => <button key={q} onClick={() => pickQuality(q)} className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold ${quality === q ? 'bg-blue-600 text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}`}>{lb}</button>)}
               {backupUrl && <button onClick={() => setUseBackup((v) => !v)} className={`rounded-xl px-2.5 py-1 text-[11px] font-medium ${useBackup ? 'bg-purple-500/25 text-purple-300' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'}`}>{useBackup ? '切回央视频' : '央视网备源'}</button>}
@@ -194,7 +194,7 @@ export const OfficialLivePage: React.FC = () => {
               const [active, prog] = [ch.pid === selected.pid, liveTitle(ch)];
               return (
                 <button key={ch.pid} tabIndex={0} data-dpad-item onClick={() => { setUseBackup(false); openOfficialChannel(ch.pid, officialFullscreen); }} className={`flex w-full items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${active ? 'border-blue-500/60 bg-blue-600/15' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/30'}`}>
-                  <div className="flex min-w-0 items-center gap-2.5"><div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-blue-600 text-white' : 'bg-[var(--bg-surface)] text-blue-400'}`}><Radio className="h-4 w-4" /></div><div className="min-w-0"><div className="truncate text-xs font-bold sm:text-sm">{ch.label}</div><div className="truncate text-[11px] text-[var(--text-muted)]">{prog ? `正在播出：《${prog}》` : `${ch.category} · ${active ? '播放中' : '点击秒切直连'}`}</div></div></div>
+                  <div className="flex min-w-0 items-center gap-2.5"><ChannelLogo name={ch.label} /><div className="min-w-0"><div className="truncate text-xs font-bold sm:text-sm">{ch.label}</div><div className="truncate text-[11px] text-[var(--text-muted)]">{prog ? `正在播出：《${prog}》` : `${ch.category} · ${active ? '播放中' : '点击秒切直连'}`}</div></div></div>
                   <Play className={`h-4 w-4 shrink-0 ${active ? 'text-blue-400' : 'text-[var(--text-muted)]'}`} />
                 </button>
               );

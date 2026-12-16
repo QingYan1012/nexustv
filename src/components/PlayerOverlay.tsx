@@ -4,21 +4,14 @@ import { useAppStore } from '../store/useAppStore';
 import type { FsrFilterMode } from '../types/iptv';
 import { formatTimeHM } from '../utils/epgParser';
 import { isDesktopTauriRuntime, launchMpvExternal, setDeviceOrientation, setImmersiveMode } from '../utils/tauriBridge';
-import { CastModal } from './Overlays';
+import { CastModal, ChannelLogo } from './Overlays';
 import { VideoSurface } from './VideoSurface';
 import { VirtualList } from './VirtualList';
 
 const FSR_CYCLE: FsrFilterMode[] = ['off', 'fsr', 'deinterlace'];
 const FSR_LABELS: Record<FsrFilterMode, string> = { off: '原画', fsr: 'FSR超分', deinterlace: '去隔行+超分' };
-
 export const PlayerOverlay: React.FC = () => {
-  const {
-    activeChannelKey, activeRoute, activeCatchupProgram, activePlayUrl, isFullscreenPlayer, isPlaying,
-    playerSettings, globalHeaders, activeRecordingId, getMergedChannels, getCurrentProgram, playChannel,
-    switchRoute, cycleRoute, autoFailoverRoute, setFullscreenPlayer, setIsPlaying, stopPlayback,
-    zapChannel, toggleFavorite, toggleInstantRecording, updatePlayerSettings,
-  } = useAppStore();
-
+  const { activeChannelKey, activeRoute, activeCatchupProgram, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, activeRecordingId, getMergedChannels, getCurrentProgram, playChannel, switchRoute, cycleRoute, autoFailoverRoute, setFullscreenPlayer, setIsPlaying, stopPlayback, zapChannel, toggleFavorite, toggleInstantRecording, updatePlayerSettings } = useAppStore();
   const [osdVisible, setOsdVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerQuery, setDrawerQuery] = useState('');
@@ -64,7 +57,6 @@ export const PlayerOverlay: React.FC = () => {
   }, [isFullscreenPlayer, activePlayUrl, scheduleOsdHide]);
 
   useEffect(() => () => { setImmersiveMode(false); setDeviceOrientation('auto'); }, []);
-
   useEffect(() => {
     if (!isFullscreenPlayer || !isPlaying || streamStatus === 'playing' || multiCount > 1) return;
     const timer = window.setTimeout(() => {
@@ -73,14 +65,11 @@ export const PlayerOverlay: React.FC = () => {
     }, Math.max(3, playerSettings.retryDelaySec) * 1000);
     return () => window.clearTimeout(timer);
   }, [isFullscreenPlayer, isPlaying, streamStatus, multiCount, retryCount, currentRouteId, playerSettings.retryDelaySec, playerSettings.maxRetriesPerRoute, autoFailoverRoute]);
-
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 2400); return () => window.clearTimeout(t); }, [toast]);
-
   const doCycleRoute = useCallback((step: 1 | -1 = 1) => {
     const next = cycleRoute(step);
     if (next && currentMerged) setToast(`已切源 ${currentMerged.routes.findIndex((r) => r.id === next.id) + 1}/${currentMerged.routes.length}${next.quality ? ` · ${next.quality}` : ''}`);
   }, [cycleRoute, currentMerged]);
-
   useEffect(() => {
     if (!isFullscreenPlayer) return;
     const onKey = (e: KeyboardEvent) => {
@@ -204,8 +193,8 @@ export const PlayerOverlay: React.FC = () => {
           <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-slate-200">快速选台 ({drawerItems.length})</span><button onClick={() => setDrawerOpen(false)} className="rounded-lg p-1 hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button></div>
           <input value={drawerQuery} onChange={(e) => setDrawerQuery(e.target.value)} placeholder="筛选频道..." className="mb-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white focus:outline-none" />
           <VirtualList items={drawerItems} itemHeight={48} activeIndex={drawerActiveIdx} className="flex-1 pr-1" renderItem={(ch, idx) => (
-            <button key={ch.key} onClick={() => playChannel(ch)} className={`flex h-[44px] w-full items-center justify-between rounded-xl px-2.5 text-left text-xs ${ch.key === activeChannelKey ? 'bg-blue-600 text-white' : 'text-slate-200 hover:bg-white/10'}`}>
-              <span className="truncate font-medium">{playerSettings.showChannelNumbers ? `${idx + 1}. ` : ''}{ch.displayName}</span>
+            <button key={ch.key} onClick={() => playChannel(ch)} className={`flex h-[44px] w-full items-center justify-between rounded-xl px-2 text-left text-xs ${ch.key === activeChannelKey ? 'bg-blue-600 text-white' : 'text-slate-200 hover:bg-white/10'}`}>
+              <span className="flex min-w-0 items-center gap-2"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} size="sm" /><span className="truncate font-medium">{playerSettings.showChannelNumbers ? `${idx + 1}. ` : ''}{ch.displayName}</span></span>
               <span className="ml-2 shrink-0 text-[10px] opacity-75">{ch.routes.length}路</span>
             </button>
           )} />
@@ -232,15 +221,18 @@ export const PlayerOverlay: React.FC = () => {
           </div>
           <div style={{ backgroundColor: `rgba(12, 15, 22, ${playerSettings.osdOpacity})` }} className="pointer-events-auto mx-auto w-full max-w-4xl rounded-3xl border border-white/15 p-3 backdrop-blur-xl sm:p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 className="truncate text-sm font-bold sm:text-lg">{currentMerged?.displayName ?? activeRoute.name}</h2>
-                  {activeRoute.sourceTier === 1 && <span className="rounded bg-amber-500/25 px-2 py-0.5 text-[10px] font-bold text-amber-300">内网专网置顶</span>}
-                  <span className="rounded bg-blue-500/20 px-2 py-0.5 text-[10px] text-blue-300">{activeRoute.group}</span>
-                  {stats.height && <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-300">{stats.height}p</span>}
-                  {stats.bitrateKbps ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">{stats.bitrateKbps}kbps</span> : null}
+              <div className="flex min-w-0 items-center gap-3">
+                <ChannelLogo name={currentMerged?.displayName ?? activeRoute.name} logos={currentMerged?.logoCandidates ?? (activeRoute.logo ? [activeRoute.logo] : undefined)} size="lg" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="truncate text-sm font-bold sm:text-lg">{currentMerged?.displayName ?? activeRoute.name}</h2>
+                    {activeRoute.sourceTier === 1 && <span className="rounded bg-amber-500/25 px-2 py-0.5 text-[10px] font-bold text-amber-300">内网专网置顶</span>}
+                    <span className="rounded bg-blue-500/20 px-2 py-0.5 text-[10px] text-blue-300">{activeRoute.group}</span>
+                    {stats.height && <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-300">{stats.height}p</span>}
+                    {stats.bitrateKbps ? <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">{stats.bitrateKbps}kbps</span> : null}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-slate-300">{shownProg ? `${formatTimeHM(shownProg.start)} - ${formatTimeHM(shownProg.end)} · ${shownProg.title}` : `来源：${activeRoute.sourceName}`}</p>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-slate-300">{shownProg ? `${formatTimeHM(shownProg.start)} - ${formatTimeHM(shownProg.end)} · ${shownProg.title}` : `来源：${activeRoute.sourceName}`}</p>
               </div>
               {currentMerged && currentMerged.routes.length > 1 && (
                 <button onClick={() => doCycleRoute(1)} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow hover:bg-blue-500"><Layers className="h-3.5 w-3.5" /> 换源 ({routeIdx + 1}/{currentMerged.routes.length})</button>

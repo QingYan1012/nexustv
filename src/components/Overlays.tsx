@@ -4,18 +4,17 @@ import { LIMITS } from '../contracts';
 import { PUBLIC_INDEX_PRESETS } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute } from '../types/iptv';
+import { channelBadgeMeta, resolveChannelLogos } from '../utils/channelMerge';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
 import { fetchTextWithMirrors, parseM3U } from '../utils/m3uParser';
 import { castDlnaStream, discoverDlnaDevices, getGatewayInfoUnified, type DlnaDeviceInfo } from '../utils/tauriBridge';
 
 const LazyVideoSurface = lazy(() => import('./VideoSurface').then((m) => ({ default: m.VideoSurface })));
-
 export const ScrollStrip: React.FC<{ children: React.ReactNode; expandable?: boolean; className?: string }> = ({ children, expandable = false, className = '' }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ down: false, startX: 0, startLeft: 0, moved: false });
   const [edges, setEdges] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [expanded, setExpanded] = useState(false);
-
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -29,7 +28,6 @@ export const ScrollStrip: React.FC<{ children: React.ReactNode; expandable?: boo
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null; ro?.observe(el);
     return () => { el.removeEventListener('wheel', onWheel); el.removeEventListener('scroll', sync); ro?.disconnect(); };
   }, [expanded, children]);
-
   const onMouseDown = (e: React.MouseEvent) => {
     if (expanded || e.button !== 0 || !ref.current) return;
     dragRef.current = { down: true, startX: e.clientX, startLeft: ref.current.scrollLeft, moved: false };
@@ -37,7 +35,6 @@ export const ScrollStrip: React.FC<{ children: React.ReactNode; expandable?: boo
     const onUp = () => { dragRef.current.down = false; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
   };
-
   const nudge = (dir: -1 | 1) => ref.current?.scrollBy({ left: dir * 280, behavior: 'smooth' });
   return (
     <div className={`flex items-center gap-1 ${className}`}>
@@ -65,7 +62,6 @@ export const Modal: React.FC<{ open: boolean; onClose: () => void; title?: React
     </div>
   );
 };
-
 export const NexusLogo: React.FC<{ size?: number; showWordmark?: boolean; compact?: boolean; className?: string }> = ({ size = 34, showWordmark = true, compact = false, className = '' }) => (
   <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className="shrink-0 drop-shadow-[0_4px_12px_rgba(59,130,246,0.3)]">
@@ -78,6 +74,22 @@ export const NexusLogo: React.FC<{ size?: number; showWordmark?: boolean; compac
   </div>
 );
 
+const DEAD_LOGOS = new Set<string>();
+const LOGO_SZ = { sm: 'h-6 w-9 rounded-md text-[9px]', md: 'h-7 w-11 rounded-lg text-[10px]', lg: 'h-11 w-16 rounded-2xl text-xs' } as const;
+export const ChannelLogo: React.FC<{ name: string; logos?: readonly string[]; size?: 'sm' | 'md' | 'lg'; className?: string }> = ({ name, logos, size = 'md', className = '' }) => {
+  const cands = useMemo(() => resolveChannelLogos(name, logos), [name, logos]);
+  const [, bump] = useState(0);
+  const src = cands.find((u) => !DEAD_LOGOS.has(u));
+  if (src) {
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white/92 p-0.5 shadow-sm ring-1 ring-black/10 select-none ${LOGO_SZ[size]} ${className}`}>
+        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-contain" onError={() => { if (DEAD_LOGOS.size > 4096) DEAD_LOGOS.clear(); DEAD_LOGOS.add(src); bump((n) => n + 1); }} />
+      </span>
+    );
+  }
+  const badge = channelBadgeMeta(name);
+  return <span className={`inline-flex shrink-0 items-center justify-center bg-gradient-to-br ${badge.tone} px-1 font-extrabold tracking-tight text-white shadow-sm ring-1 ring-white/15 select-none ${LOGO_SZ[size]} ${className}`}>{badge.text}</span>;
+};
 export const AppLockOverlay: React.FC = () => {
   const { pinLocked, pinLockoutUntil, unlockWithPin } = useAppStore();
   const [input, setInput] = useState('');
@@ -101,7 +113,6 @@ export const AppLockOverlay: React.FC = () => {
     </div>
   );
 };
-
 export const MiniPlayer: React.FC = () => {
   const { activeRoute, activePlayUrl, isFullscreenPlayer, isPlaying, playerSettings, globalHeaders, cycleRoute, setFullscreenPlayer, setIsPlaying, stopPlayback, updatePlayerSettings } = useAppStore();
   if (!activeRoute || !activePlayUrl || isFullscreenPlayer) return null;
@@ -112,7 +123,7 @@ export const MiniPlayer: React.FC = () => {
           <Suspense fallback={null}><LazyVideoSurface url={activePlayUrl} userAgent={activeRoute.userAgent || globalHeaders.userAgent || undefined} referrer={activeRoute.referrer} muted={playerSettings.muted} volume={playerSettings.volume} playing={isPlaying} className="h-full w-full" /></Suspense>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 sm:absolute sm:inset-0 sm:bg-gradient-to-t sm:from-black/80 sm:via-transparent sm:to-black/50 sm:p-2.5 sm:text-white">
-          <div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-bold">{activeRoute.name}</span><button onClick={stopPlayback} className="rounded-lg bg-black/30 p-1 hover:bg-red-500/80"><X className="h-3.5 w-3.5" /></button></div>
+          <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-1.5"><ChannelLogo name={activeRoute.name} logos={activeRoute.logo ? [activeRoute.logo] : undefined} size="sm" /><span className="truncate text-xs font-bold">{activeRoute.name}</span></span><button onClick={stopPlayback} className="rounded-lg bg-black/30 p-1 hover:bg-red-500/80"><X className="h-3.5 w-3.5" /></button></div>
           <div className="flex items-center justify-between gap-1.5">
             <div className="flex items-center gap-1">
               <button onClick={() => setIsPlaying(!isPlaying)} className="rounded-lg bg-[var(--bg-elevated)] p-1.5 sm:bg-white/15">{isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}</button>
@@ -126,7 +137,6 @@ export const MiniPlayer: React.FC = () => {
     </div>
   );
 };
-
 export const CastModal: React.FC<{ open: boolean; onClose: () => void; route: ChannelRoute; streamUrl: string }> = ({ open, onClose, route, streamUrl }) => {
   const [devices, setDevices] = useState<DlnaDeviceInfo[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -158,7 +168,6 @@ export const CastModal: React.FC<{ open: boolean; onClose: () => void; route: Ch
     </Modal>
   );
 };
-
 export const RemoteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { activeRoute, isPlaying, setIsPlaying, zapChannel, playerSettings, updatePlayerSettings } = useAppStore();
   const [lanUrl, setLanUrl] = useState(() => `${window.location.origin}/?remote=1`);
@@ -182,7 +191,6 @@ export const RemoteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     </Modal>
   );
 };
-
 export const CommandPalette: React.FC = () => {
   const { commandPaletteOpen: open, setCommandPaletteOpen: setOpen, getMergedChannels, getCurrentProgram, playChannel } = useAppStore();
   const [query, setQuery] = useState('');
@@ -211,8 +219,8 @@ export const CommandPalette: React.FC = () => {
           {results.length === 0 ? <p className="py-10 text-center text-xs text-[var(--text-muted)]">未匹配到相关频道或节目</p> : results.map((ch) => {
             const prog = getCurrentProgram(ch.primary);
             return (
-              <button key={ch.key} onClick={() => { playChannel(ch); setOpen(false); }} className="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-[var(--bg-hover)]">
-                <div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{ch.displayName}</span><span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.group}</span>{ch.routes.length > 1 && <span className="inline-flex items-center gap-0.5 text-[10px] text-cyan-400"><Sparkles className="h-2.5 w-2.5" />{ch.routes.length}路</span>}</div>{prog && <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">正在播出：{prog.title}</p>}</div>
+              <button key={ch.key} onClick={() => { playChannel(ch); setOpen(false); }} className="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left hover:bg-[var(--bg-hover)]">
+                <div className="flex min-w-0 items-center gap-2.5"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} /><div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{ch.displayName}</span><span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.group}</span>{ch.routes.length > 1 && <span className="inline-flex items-center gap-0.5 text-[10px] text-cyan-400"><Sparkles className="h-2.5 w-2.5" />{ch.routes.length}路</span>}</div>{prog && <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">正在播出：{prog.title}</p>}</div></div>
                 <Play className="h-4 w-4 shrink-0 text-blue-400" />
               </button>
             );
@@ -222,7 +230,6 @@ export const CommandPalette: React.FC = () => {
     </div>
   );
 };
-
 export const PublicIndexModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const importSelectedIndexChannels = useAppStore((s) => s.importSelectedIndexChannels);
   const [indexUrl, setIndexUrl] = useState(PUBLIC_INDEX_PRESETS[0].url);

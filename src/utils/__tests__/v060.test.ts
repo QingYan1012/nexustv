@@ -6,7 +6,7 @@ import { sanitizeMediaUrl } from '../../contracts.ts';
 import { decodeYspProtobufPrograms, findOfficialChannel, officialBackupUrl } from '../../data/officialLive.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
-import { isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels } from '../channelMerge.ts';
+import { channelBadgeMeta, isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels, resolveChannelLogos, rewriteLogoMirror } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
 import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
@@ -131,4 +131,21 @@ test('Audio-companion channels and routes are always placed at the end of select
   assert.equal(isMergedAudioChannel(merged[4]), true);
   // 2. Inside mixed video+audio channel 青海卫视, video route must be primary and audio route placed at the end!
   assert.deepEqual(merged[0].routes.map((r) => r.id), ['qh-vid', 'qh-aud']);
+});
+
+test('Universal station logo resolver rewrites dead mirrors to GCore CDN and infers logos for Official/Live/Guide/Explore', () => {
+  assert.equal(rewriteLogoMirror('https://cdn.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png'), 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png');
+  assert.equal(rewriteLogoMirror('https://epg.112114.xyz/logo/湖南卫视.png'), 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/湖南卫视.png');
+  assert.equal(rewriteLogoMirror('https://raw.githubusercontent.com/fanmingming/live/main/tv/东方卫视.png'), 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/东方卫视.png');
+  assert.equal(rewriteLogoMirror('./pic/logos辽宁卫视.png'), '');
+
+  assert.equal(resolveChannelLogos('CCTV-1 综合')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png');
+  assert.equal(resolveChannelLogos('CCTV-5+ 体育赛事')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5+.png');
+  assert.equal(resolveChannelLogos('CCTV-4K 超高清')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png');
+  assert.equal(resolveChannelLogos('CGTN 外语纪录频道')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CGTN%E7%BA%AA%E5%BD%95.png');
+  assert.equal(resolveChannelLogos('福建东南卫视')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png');
+  assert.equal(resolveChannelLogos('中国教育电视台1频道')[0], 'https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CETV1.png');
+  assert.ok(resolveChannelLogos('华丽翡翠台').includes('https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%BF%A1%E7%BF%A0%E5%8F%B0.png'));
+  assert.deepEqual(channelBadgeMeta('CCTV-13 新闻'), { text: '13', tone: 'from-rose-600 to-red-700' });
+  assert.equal(channelBadgeMeta('湖南卫视 HD').text, '湖南');
 });
