@@ -6,7 +6,7 @@ import { sanitizeMediaUrl } from '../../contracts.ts';
 import { decodeYspProtobufPrograms, findOfficialChannel, officialBackupUrl } from '../../data/officialLive.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
-import { isAdChannel, mergeChannels } from '../channelMerge.ts';
+import { isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
 import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
@@ -107,4 +107,28 @@ test('Official dual-line tv.cctv.com backup mapping and Yangshipin Protobuf EPG 
   assert.equal(progs[0].title, '新闻联播');
   assert.equal(progs[0].start, 1765533600_000);
   assert.equal(progs[0].end, 1765535400_000);
+});
+
+test('Audio-companion channels and routes are always placed at the end of selected categories and channels', () => {
+  assert.equal(isAudioCompanion('安徽卫视伴音', '卫视频道', 'http://example.com/1.m3u8'), true);
+  assert.equal(isAudioCompanion('青海卫视', '卫视频道', 'https://piccpndali.v.myalicdn.com/audio/qinghai_2.m3u8'), true);
+  assert.equal(isAudioCompanion('广东广播电视台珠江', '地方频道', 'http://example.com/zj.m3u8'), false);
+  assert.equal(isAudioCompanion('美国之音', '国际频道', 'http://example.com/voa.m3u8'), false);
+
+  const pool: ChannelRoute[] = [
+    { id: 'c1-aud', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 伴音', url: 'http://example.com/c1_aud.m3u8', group: '央视频道', health: 'healthy', latencyMs: 40 },
+    { id: 'ah-aud', sourceId: 's1', sourceName: 'S1', name: '安徽卫视伴音', url: 'https://piccpndali.v.myalicdn.com/audio/anhui_2.m3u8', group: '卫视频道', quality: '1080P', health: 'healthy', latencyMs: 35 },
+    { id: 'qh-aud', sourceId: 's1', sourceName: 'S1', name: '青海卫视', url: 'https://piccpndali.v.myalicdn.com/audio/qinghai_2.m3u8', group: '卫视频道', health: 'healthy', latencyMs: 30 },
+    { id: 'qh-vid', sourceId: 's1', sourceName: 'S1', name: '青海卫视', url: 'http://example.com/live/qinghai.m3u8', group: '卫视频道', quality: 'HD', health: 'degraded', latencyMs: 1300 },
+    { id: 'c1-vid', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1 综合', url: 'http://example.com/live/cctv1.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 260 },
+    { id: 'yb-pure-aud', sourceId: 's1', sourceName: 'S1', name: '延边卫视', url: 'http://satellitepull.cnr.cn/live/wxybws/playlist.m3u8', group: '卫视频道', health: 'healthy', latencyMs: 45 },
+  ];
+  const merged = mergeChannels(pool, new Set(), {}, []);
+  // 1. CCTV-1 伴音 must NOT merge into video CCTV-1, and all audio-companion channels must be at the very end!
+  assert.deepEqual(merged.map((m) => m.displayName), ['青海卫视', 'CCTV-1 综合', 'CCTV-1 伴音', '安徽卫视伴音', '延边卫视']);
+  assert.equal(isMergedAudioChannel(merged[0]), false);
+  assert.equal(isMergedAudioChannel(merged[2]), true);
+  assert.equal(isMergedAudioChannel(merged[4]), true);
+  // 2. Inside mixed video+audio channel 青海卫视, video route must be primary and audio route placed at the end!
+  assert.deepEqual(merged[0].routes.map((r) => r.id), ['qh-vid', 'qh-aud']);
 });

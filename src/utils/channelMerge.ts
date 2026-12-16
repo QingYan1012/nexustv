@@ -8,7 +8,11 @@ const CCTV_RE = /^cctv[\s\-_]*0*(\d+\+?)/;
 const COMPACT_RE = /[\s\-_|·•:：]+/g;
 const AD_NAME_RE = /广告|电视购物|购物频道|商城|带货|卖货|购买入口|淘宝|拼多多|京东购物|快乐购|好易购|好享购|家有购|东方购|央广购|风尚购|优购物?|聚鲨|三佳购|星空购|宜家购|环球奇观|免费订阅|请勿贩卖|严禁贩卖|倒卖|更新日期|更新时间|到期时间|防失联|防迷路|永久地址|最新地址|备用网址|微信号|微信群|公众号|qq群|加群|电报群|tg群|telegram|联系客服|扫码|刷单|兼职|博彩|棋牌|新葡京|威尼斯人|太阳城|六合彩|试看频道|测试频道|宣传片|温馨提示|频道公告|维护通知/i;
 const AD_URL_RE = /\/(?:ad|ads|guanggao|placard|testcard|offline|expired|promo|banner)(?:[._/-]|$)/i;
+const AUDIO_NAME_RE = /伴音|半音|广播(?!电视)|电台|纯音频|音频版|(?<!美国)(?<!德国)(?<!俄罗斯)之声|(?:^|[^a-z0-9])(?:fm|am)\s*\d{2,4}(?:\.\d)?(?:[^a-z0-9]|$)/i;
+const AUDIO_URL_RE = /\/audio\/|satellitepull\.cnr\.cn|ngcdn\d*\.cnr\.cn|sk\.cri\.cn|qingting\.fm|xmcdn\.com|ajmide\.com|lizhi\.fm|radiolive|audiolive|sdradio|taiwan-radio\.tw|uforadio\.com|anison\.fm|\/fm\d{2,4}[._/]/i;
 export const isAdChannel = (name: string, group = '', url = ''): boolean => AD_NAME_RE.test(name) || AD_NAME_RE.test(group) || AD_URL_RE.test(url);
+export const isAudioCompanion = (name: string, group = '', url = ''): boolean => AUDIO_NAME_RE.test(name) || AUDIO_NAME_RE.test(group) || AUDIO_URL_RE.test(url);
+export const isMergedAudioChannel = (m: Pick<MergedChannel, 'displayName' | 'group' | 'routes'>): boolean => AUDIO_NAME_RE.test(m.displayName) || AUDIO_NAME_RE.test(m.group) || (m.routes.length > 0 && m.routes.every((r) => isAudioCompanion(r.name, r.group, r.url)));
 
 function compileRules(rules: NameCleanerRule[]): CompiledRule[] {
   const out: CompiledRule[] = [];
@@ -60,16 +64,16 @@ export function normalizeStreamUrl(raw: string): string {
 function keyFromCleaned(cleaned: string, fallback: string): string {
   const s = cleaned.toLowerCase().replace(NOISE_RE, '').trim();
   const cctv = s.match(CCTV_RE);
-  return cctv ? `cctv-${cctv[1]}` : (s.replace(COMPACT_RE, '') || fallback.trim().toLowerCase());
+  return cctv ? `cctv-${cctv[1]}${AUDIO_NAME_RE.test(s) ? '-伴音' : ''}` : (s.replace(COMPACT_RE, '') || fallback.trim().toLowerCase());
 }
 
 export const channelMergeKey = (rawName: string, rules: NameCleanerRule[] = []): string => keyFromCleaned(cleanWith(rawName, compileRules(rules)), rawName);
 
 export function routeRank(r: ChannelRoute, maxLatencyMs: number = LIMITS.LATENCY_DEFAULT_MS): number {
-  const lat = r.latencyMs;
+  const [lat, aud] = [r.latencyMs, isAudioCompanion(r.name, r.group, r.url) ? 22_000 : 0];
   const overLat = lat !== undefined && maxLatencyMs > 0 && lat > maxLatencyMs;
   const tierBias = r.health === 'offline' ? 0 : r.sourceTier === 1 ? -20_000 : r.sourceTier === 3 ? 8000 : 0;
-  const band = r.health === 'offline' ? 20_000 : overLat ? 12_000 : r.health === 'healthy' || (r.health === 'degraded' && (lat ?? 0) <= 1200) ? 0 : r.health === 'degraded' ? 3000 : 6000;
+  const band = (r.health === 'offline' ? 45_000 : overLat ? 12_000 : r.health === 'healthy' || (r.health === 'degraded' && (lat ?? 0) <= 1200) ? 0 : r.health === 'degraded' ? 3000 : 6000) + aud;
   const q = r.quality === '4K' ? 0 : r.quality === '1080P' ? 180 : r.quality === 'HD' ? 420 : r.quality === 'SD' ? 680 : 520;
   const br = r.bitrateKbps ? -Math.min(150, Math.floor(r.bitrateKbps / 100)) : 0;
   return tierBias + band + q + br + Math.min(lat ?? 500, 4000) * 0.04;
@@ -105,5 +109,9 @@ export function mergeChannels(routes: ChannelRoute[], favoriteKeys: Set<string>,
     const grp = sanitizeGroupName(primary.group);
     out.push({ key, displayName, primary, routes: capped, qualities, logoCandidates, group: grp, isFavorite: favoriteKeys.has(key), searchKey: `${displayName}\0${grp}\0${primary.tvgId ?? ''}\0${primary.name}`.toLowerCase() });
   }
-  return out.sort((a, b) => a.isFavorite !== b.isFavorite ? (a.isFavorite ? -1 : 1) : (a.primary.channelNumber ?? 9999) - (b.primary.channelNumber ?? 9999));
+  return out.sort((a, b) => {
+    const [aa, ba] = [isMergedAudioChannel(a), isMergedAudioChannel(b)];
+    if (aa !== ba) return aa ? 1 : -1;
+    return a.isFavorite !== b.isFavorite ? (a.isFavorite ? -1 : 1) : (a.primary.channelNumber ?? 9999) - (b.primary.channelNumber ?? 9999);
+  });
 }

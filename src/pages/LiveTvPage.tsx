@@ -6,6 +6,7 @@ import { VirtualList } from '../components/VirtualList';
 import { findOfficialChannel } from '../data/officialLive';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type MergedChannel } from '../types/iptv';
+import { isAudioCompanion, isMergedAudioChannel } from '../utils/channelMerge';
 import { formatTimeHM } from '../utils/epgParser';
 
 export const LiveTvPage: React.FC = () => {
@@ -40,7 +41,7 @@ export const LiveTvPage: React.FC = () => {
       if (selectedGroup === 'FAV' && !m.isFavorite) return false;
       if (selectedGroup !== 'ALL' && selectedGroup !== 'FAV' && m.group !== selectedGroup) return false;
       if (quickFilter === 'online' && m.primary.health === 'offline') return false;
-      if (quickFilter === 'hd' && !m.qualities.some((x) => x === '4K' || x === '1080P' || x === 'HD') && (m.primary.bitrateKbps ?? 0) < 2500) return false;
+      if (quickFilter === 'hd' && (isMergedAudioChannel(m) || (!m.qualities.some((x) => x === '4K' || x === '1080P' || x === 'HD') && (m.primary.bitrateKbps ?? 0) < 2500))) return false;
       return !q || m.searchKey.includes(q);
     });
   }, [merged, hiddenSet, selectedGroup, quickFilter, query]);
@@ -71,7 +72,7 @@ export const LiveTvPage: React.FC = () => {
             const isCur = activeChannelKey === target.key && activeRoute?.id === r.id;
             return (
               <button key={r.id} onClick={() => { if (activeChannelKey === target.key) switchRoute(target.key, r); else playChannel(target, r); setSheetChannel(null); }} className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${isCur ? 'border-blue-500 bg-blue-600 text-white' : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/50'}`}>
-                源{i + 1}{r.quality ? `·${r.quality}` : ''}{r.latencyMs ? `·${r.latencyMs}ms` : ''}
+                源{i + 1}{isAudioCompanion(r.name, r.group, r.url) ? '·伴音' : r.quality ? `·${r.quality}` : ''}{r.latencyMs ? `·${r.latencyMs}ms` : ''}
               </button>
             );
           })}
@@ -136,7 +137,7 @@ export const LiveTvPage: React.FC = () => {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-bold sm:text-sm">{ch.displayName}</span>
-                        {ch.primary.quality && <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.primary.quality}</span>}
+                        {isMergedAudioChannel(ch) ? <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-400">伴音</span> : ch.primary.quality && <span className="shrink-0 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-400">{ch.primary.quality}</span>}
                         {isPlayingThis && <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-400">播放中</span>}
                       </div>
                       <div className="truncate text-[11px] text-[var(--text-secondary)]">{prog ? `${formatTimeHM(prog.start)} ${prog.title}` : `${ch.group} · ${ch.primary.sourceName}`}</div>
