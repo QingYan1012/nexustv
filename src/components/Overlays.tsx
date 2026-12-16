@@ -4,7 +4,7 @@ import { LIMITS } from '../contracts';
 import { PUBLIC_INDEX_PRESETS } from '../data/presets';
 import { useAppStore } from '../store/useAppStore';
 import { UI, type ChannelRoute } from '../types/iptv';
-import { channelBadgeMeta, resolveChannelLogos } from '../utils/channelMerge';
+import { channelBadgeMeta, classifyLogoPixels, inferInitialLogoInk, resolveChannelLogos, type LogoInkTone } from '../utils/channelMerge';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
 import { fetchTextWithMirrors, parseM3U } from '../utils/m3uParser';
 import { castDlnaStream, discoverDlnaDevices, getGatewayInfoUnified, type DlnaDeviceInfo } from '../utils/tauriBridge';
@@ -75,15 +75,30 @@ export const NexusLogo: React.FC<{ size?: number; showWordmark?: boolean; compac
 );
 
 const DEAD_LOGOS = new Set<string>();
-const LOGO_SZ = { sm: 'h-6 w-9 rounded-md text-[9px]', md: 'h-7 w-11 rounded-lg text-[10px]', lg: 'h-11 w-16 rounded-2xl text-xs' } as const;
-export const ChannelLogo: React.FC<{ name: string; logos?: readonly string[]; size?: 'sm' | 'md' | 'lg'; className?: string }> = ({ name, logos, size = 'md', className = '' }) => {
+const LOGO_INK = new Map<string, LogoInkTone>();
+const LOGO_SZ = { sm: 'h-6 w-10 rounded-md text-[9px]', md: 'h-8 w-12 rounded-lg text-[10px]', lg: 'h-11 w-16 rounded-2xl text-xs' } as const;
+let probeCanvas: HTMLCanvasElement | null = null;
+export const ChannelLogo: React.FC<{ name: string; logos?: readonly string[]; size?: 'sm' | 'md' | 'lg'; darkSurface?: boolean; className?: string }> = ({ name, logos, size = 'md', darkSurface = false, className = '' }) => {
   const cands = useMemo(() => resolveChannelLogos(name, logos), [name, logos]);
   const [, bump] = useState(0);
   const src = cands.find((u) => !DEAD_LOGOS.has(u));
   if (src) {
+    const canCors = src.includes('jsdelivr.net') || src.startsWith('data:');
+    const ink = LOGO_INK.get(src) ?? inferInitialLogoInk(src);
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white/92 p-0.5 shadow-sm ring-1 ring-black/10 select-none ${LOGO_SZ[size]} ${className}`}>
-        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-contain" onError={() => { if (DEAD_LOGOS.size > 4096) DEAD_LOGOS.clear(); DEAD_LOGOS.add(src); bump((n) => n + 1); }} />
+      <span data-ink={ink} data-surface={darkSurface ? 'dark' : undefined} className={`channel-logo inline-flex shrink-0 items-center justify-center overflow-hidden px-1 py-0.5 select-none ${LOGO_SZ[size]} ${className}`}>
+        <img src={src} alt="" loading="lazy" decoding="async" crossOrigin={canCors ? 'anonymous' : undefined} referrerPolicy="no-referrer" className="h-full w-full object-contain" onLoad={(e) => {
+          if (!canCors || LOGO_INK.has(src)) return;
+          try {
+            probeCanvas ??= Object.assign(document.createElement('canvas'), { width: 24, height: 16 });
+            const ctx = probeCanvas.getContext('2d', { willReadFrequently: true });
+            if (!ctx) return;
+            ctx.clearRect(0, 0, 24, 16); ctx.drawImage(e.currentTarget, 0, 0, 24, 16);
+            const next = classifyLogoPixels(ctx.getImageData(0, 0, 24, 16).data, 24, 16);
+            if (LOGO_INK.size > 4096) LOGO_INK.clear();
+            LOGO_INK.set(src, next); if (next !== ink) bump((n) => n + 1);
+          } catch { /* ignore tainted canvas */ }
+        }} onError={() => { if (DEAD_LOGOS.size > 4096) DEAD_LOGOS.clear(); DEAD_LOGOS.add(src); bump((n) => n + 1); }} />
       </span>
     );
   }

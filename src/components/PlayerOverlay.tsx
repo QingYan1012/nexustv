@@ -194,7 +194,7 @@ export const PlayerOverlay: React.FC = () => {
           <input value={drawerQuery} onChange={(e) => setDrawerQuery(e.target.value)} placeholder="筛选频道..." className="mb-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white focus:outline-none" />
           <VirtualList items={drawerItems} itemHeight={48} activeIndex={drawerActiveIdx} className="flex-1 pr-1" renderItem={(ch, idx) => (
             <button key={ch.key} onClick={() => playChannel(ch)} className={`flex h-[44px] w-full items-center justify-between rounded-xl px-2 text-left text-xs ${ch.key === activeChannelKey ? 'bg-blue-600 text-white' : 'text-slate-200 hover:bg-white/10'}`}>
-              <span className="flex min-w-0 items-center gap-2"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} size="sm" /><span className="truncate font-medium">{playerSettings.showChannelNumbers ? `${idx + 1}. ` : ''}{ch.displayName}</span></span>
+              <span className="flex min-w-0 items-center gap-2"><ChannelLogo name={ch.displayName} logos={ch.logoCandidates} size="sm" darkSurface /><span className="truncate font-medium">{playerSettings.showChannelNumbers ? `${idx + 1}. ` : ''}{ch.displayName}</span></span>
               <span className="ml-2 shrink-0 text-[10px] opacity-75">{ch.routes.length}路</span>
             </button>
           )} />
@@ -222,7 +222,7 @@ export const PlayerOverlay: React.FC = () => {
           <div style={{ backgroundColor: `rgba(12, 15, 22, ${playerSettings.osdOpacity})` }} className="pointer-events-auto mx-auto w-full max-w-4xl rounded-3xl border border-white/15 p-3 backdrop-blur-xl sm:p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
-                <ChannelLogo name={currentMerged?.displayName ?? activeRoute.name} logos={currentMerged?.logoCandidates ?? (activeRoute.logo ? [activeRoute.logo] : undefined)} size="lg" />
+                <ChannelLogo name={currentMerged?.displayName ?? activeRoute.name} logos={currentMerged?.logoCandidates ?? (activeRoute.logo ? [activeRoute.logo] : undefined)} size="lg" darkSurface />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h2 className="truncate text-sm font-bold sm:text-lg">{currentMerged?.displayName ?? activeRoute.name}</h2>

@@ -36,6 +36,23 @@ export function resolveChannelLogos(name: string, logos?: readonly string[]): st
   if (base.includes('翡翠台') && base !== '翡翠台') add(out, `${LOGO_CDN}/${encodeURIComponent('翡翠台')}.png`);
   return out;
 }
+export type LogoInkTone = 'light' | 'dark' | 'color' | 'solid' | 'unknown';
+export const inferInitialLogoInk = (url: string): LogoInkTone => /fanmingming\/live[@/]main\/tv\//i.test(url) ? 'light' : 'unknown';
+export function classifyLogoPixels(rgba: Uint8ClampedArray, w: number, h: number): LogoInkTone {
+  const cAlpha = [0, (w - 1) * 4, (h - 1) * w * 4, (h * w - 1) * 4].map((i) => rgba[i + 3] ?? 0);
+  if (cAlpha.every((a) => a > 235)) return 'solid';
+  let [opaque, whites, blacks] = [0, 0, 0];
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] <= 64) continue;
+    opaque++;
+    const [r, g, b] = [rgba[i], rgba[i + 1], rgba[i + 2]];
+    if (r > 205 && g > 205 && b > 205) whites++;
+    else if (r < 58 && g < 58 && b < 58) blacks++;
+  }
+  if (!opaque) return 'unknown';
+  if (whites > blacks * 1.35 && whites > opaque * 0.1) return 'light';
+  return blacks > whites * 1.6 && blacks > opaque * 0.16 ? 'dark' : 'color';
+}
 export function channelBadgeMeta(name: string): { text: string; tone: string } {
   const s = name.trim();
   const cm = !/^cc[\s\-_]+tv\b/i.test(s) ? s.match(/^cctv[\s\-_]*0*(\d+\+?|[48]k)/i) : null;

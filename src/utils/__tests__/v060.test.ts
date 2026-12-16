@@ -6,7 +6,7 @@ import { sanitizeMediaUrl } from '../../contracts.ts';
 import { decodeYspProtobufPrograms, findOfficialChannel, officialBackupUrl } from '../../data/officialLive.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
-import { channelBadgeMeta, isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels, resolveChannelLogos, rewriteLogoMirror } from '../channelMerge.ts';
+import { channelBadgeMeta, classifyLogoPixels, inferInitialLogoInk, isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels, resolveChannelLogos, rewriteLogoMirror } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
 import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
@@ -148,4 +148,21 @@ test('Universal station logo resolver rewrites dead mirrors to GCore CDN and inf
   assert.ok(resolveChannelLogos('华丽翡翠台').includes('https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%BF%A1%E7%BF%A0%E5%8F%B0.png'));
   assert.deepEqual(channelBadgeMeta('CCTV-13 新闻'), { text: '13', tone: 'from-rose-600 to-red-700' });
   assert.equal(channelBadgeMeta('湖南卫视 HD').text, '湖南');
+
+  // Theme-adaptive logo ink polarity classification (light-ink white text vs dark-ink black text vs solid opaque card)
+  assert.equal(inferInitialLogoInk('https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png'), 'light');
+  assert.equal(inferInitialLogoInk('https://other-cdn.example.com/logo.png'), 'unknown');
+  const mkImg = (fill: [number, number, number, number], cornersOpaque = false) => {
+    const b = new Uint8ClampedArray(4 * 4 * 4);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const edge = (x === 0 || x === 3) && (y === 0 || y === 3);
+      const px = edge && !cornersOpaque ? [0, 0, 0, 0] : fill;
+      b.set(px, (y * 4 + x) * 4);
+    }
+    return b;
+  };
+  assert.equal(classifyLogoPixels(mkImg([250, 250, 250, 255]), 4, 4), 'light');
+  assert.equal(classifyLogoPixels(mkImg([15, 18, 24, 255]), 4, 4), 'dark');
+  assert.equal(classifyLogoPixels(mkImg([240, 130, 20, 255]), 4, 4), 'color');
+  assert.equal(classifyLogoPixels(mkImg([255, 255, 255, 255], true), 4, 4), 'solid');
 });

@@ -1,36 +1,30 @@
 @import "tailwindcss";
-
 @layer base {
   :root {
-    --bg-canvas: #f8fafc;
-    --bg-surface: #ffffff;
-    --bg-elevated: #f1f5f9;
-    --bg-hover: #e2e8f0;
-    --surface-glass: rgba(255, 255, 255, 0.86);
-    --border-subtle: rgba(15, 23, 42, 0.08);
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --text-muted: #64748b;
+    --bg-canvas: #f8fafc; --bg-surface: #ffffff; --bg-elevated: #f1f5f9; --bg-hover: #e2e8f0;
+    --surface-glass: rgba(255, 255, 255, 0.86); --border-subtle: rgba(15, 23, 42, 0.08);
+    --text-primary: #0f172a; --text-secondary: #475569; --text-muted: #64748b;
   }
   html.dark {
-    --bg-canvas: #0b0d12;
-    --bg-surface: #12151e;
-    --bg-elevated: #1a1e2b;
-    --bg-hover: #23293a;
-    --surface-glass: rgba(18, 21, 30, 0.84);
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --bg-canvas: #0b0d12; --bg-surface: #12151e; --bg-elevated: #1a1e2b; --bg-hover: #23293a;
+    --surface-glass: rgba(18, 21, 30, 0.84); --border-subtle: rgba(255, 255, 255, 0.08);
+    --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-muted: #64748b;
   }
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--bg-canvas); color: var(--text-primary);
     font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
-    overflow-x: hidden;
-    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden; -webkit-tap-highlight-color: transparent;
   }
 }
+.channel-logo { background: rgba(15, 23, 42, 0.05); border: 1px solid rgba(15, 23, 42, 0.1); }
+.channel-logo[data-ink="light"] img { filter: invert(0.9) hue-rotate(180deg) saturate(1.7) contrast(1.08); }
+.channel-logo[data-ink="dark"] img, .channel-logo[data-ink="color"] img { filter: drop-shadow(0 0.5px 1px rgba(15, 23, 42, 0.2)); }
+.channel-logo[data-ink="unknown"] img { filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.72)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.72)); }
+html.dark .channel-logo, .channel-logo[data-surface="dark"] { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
+html.dark .channel-logo[data-ink="light"] img, .channel-logo[data-surface="dark"][data-ink="light"] img,
+html.dark .channel-logo[data-ink="color"] img, .channel-logo[data-surface="dark"][data-ink="color"] img { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.65)); }
+html.dark .channel-logo[data-ink="dark"] img, .channel-logo[data-surface="dark"][data-ink="dark"] img { filter: invert(0.92) hue-rotate(180deg) saturate(1.65) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55)); }
+html.dark .channel-logo[data-ink="solid"] img, .channel-logo[data-ink="solid"] img { filter: none; }
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
