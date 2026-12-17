@@ -209,4 +209,8 @@ test('Anti-cross-channel guards isolate CCTV-4K/8K/Europe/Pay-TV merge keys, blo
   ];
   const merged = mergeChannels(mixed, new Set(), {}, []);
   assert.deepEqual(merged[0].routes.map((r) => r.id), ['hostA-1', 'hostB-1', 'hostA-2']);
+
+  // 5. Fullscreen PlayerOverlay renders right-side vertical scrollable route panel (wheel + drag + touch-pan-y + active scrollIntoView)
+  const overlayTsx = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'PlayerOverlay.tsx'), 'utf8');
+  assert.ok(overlayTsx.includes('right-3') && overlayTsx.includes('overflow-y-auto') && overlayTsx.includes('touch-pan-y') && overlayTsx.includes('data-active-route'));
 });

@@ -11,16 +11,11 @@ import { formatTimeHM } from '../utils/epgParser';
 
 export const LiveTvPage: React.FC = () => {
   const { favorites, hiddenGroups, liveViewMode, tvMode, playerSettings, globalHeaders, activeChannelKey, activeRoute, activePlayUrl, getMergedChannels, getGroups, getCurrentProgram, getProgramsForChannel, playChannel, switchRoute, probeChannelRoutes, toggleFavorite, toggleGroupHidden, setLiveViewMode, setActiveTab, openOfficialChannel } = useAppStore();
-  const [selectedGroup, setSelectedGroup] = useState('ALL');
-  const [quickFilter, setQuickFilter] = useState<'all' | 'hd' | 'online'>('all');
-  const [query, setQuery] = useState('');
-  const [manageGroups, setManageGroups] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [prevState, setPrevState] = useState<{ key: string; idx: number }>({ key: '', idx: 0 });
-  const [sheetChannel, setSheetChannel] = useState<MergedChannel | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState('ALL'); const [quickFilter, setQuickFilter] = useState<'all' | 'hd' | 'online'>('all');
+  const [query, setQuery] = useState(''); const [manageGroups, setManageGroups] = useState(false); const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [prevState, setPrevState] = useState<{ key: string; idx: number }>({ key: '', idx: 0 }); const [sheetChannel, setSheetChannel] = useState<MergedChannel | null>(null);
   const [isSplitPane, setIsSplitPane] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 || (window.innerWidth > window.innerHeight && window.innerWidth >= 600) : true);
   const [nowTs] = useState(() => Date.now());
-
   useEffect(() => {
     const sync = () => setIsSplitPane(window.innerWidth >= 1024 || (window.innerWidth > window.innerHeight && window.innerWidth >= 600));
     window.addEventListener('resize', sync); return () => window.removeEventListener('resize', sync);
@@ -55,7 +50,7 @@ export const LiveTvPage: React.FC = () => {
   const renderRouteButtons = (target: MergedChannel) => {
     const off = findOfficialChannel(target.displayName);
     return (
-      <div className="max-h-32 overflow-y-auto pr-0.5">
+      <div className="max-h-44 overflow-y-auto overscroll-contain pr-1 touch-pan-y">
         <div className="flex flex-wrap gap-1.5">
           {off && <button onClick={() => { setSheetChannel(null); openOfficialChannel(off.pid); }} className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/25"><Radio className="h-3 w-3" /> 央视频直连</button>}
           {target.routes.map((r, i) => {
