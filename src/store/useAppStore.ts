@@ -4,7 +4,7 @@ import { DEFAULT_CLEANER_RULES, DEMO_CHANNELS, DEMO_EPG, DEMO_SOURCES } from '..
 import { fetchOfficialBatchEpg } from '../data/officialLive';
 import { DEFAULT_INDEX_PAGES_TEXT, EPG_PRESETS, mergeRepoStatusIntoPresets, STREAMTV_STATUS_URL } from '../data/presets';
 import type { ChannelRoute, EpgProgram, GlobalHeadersConfig, LiveViewMode, MergedChannel, NameCleanerRule, NavTab, NetworkRegion, PlayerSettings, PlaylistSource, ScheduledRecording, ScriptServiceItem, SourceTier, ThemeMode, WatchHistoryItem } from '../types/iptv';
-import { channelMergeKey, isAdChannel, mergeChannels, normalizeStreamUrl, routeRank } from '../utils/channelMerge';
+import { channelMergeKey, isAdChannel, isMismatchedChannelRoute, mergeChannels, normalizeStreamUrl, routeRank } from '../utils/channelMerge';
 import { buildCatchupUrl, buildEpgIndex, findActiveProgram, lookupChannelPrograms, mergeEpgPrograms, parseXmltv, type EpgIndex } from '../utils/epgParser';
 import { idbClear, idbGet, idbSet, packChannelsCompact, packEpgCompact, unpackChannelsCompact, unpackEpgCompact } from '../utils/idbStorage';
 import { extractPlaylistLinksFromHtml } from '../utils/indexExtractor';
@@ -27,7 +27,6 @@ function memoDeps<T>(compute: () => T, getDeps: () => unknown[]): () => T {
   let [prev, val]: [unknown[] | null, T | undefined] = [null, undefined];
   return () => { const next = getDeps(); if (!prev || next.some((d, i) => d !== prev![i])) { prev = next; val = compute(); } return val as T; };
 }
-
 export interface AppStateData {
   activeTab: NavTab; theme: ThemeMode; tvMode: boolean; sidebarCompact: boolean; liveViewMode: LiveViewMode;
   commandPaletteOpen: boolean; sources: PlaylistSource[]; channels: ChannelRoute[]; epgIndex: EpgIndex;
@@ -43,7 +42,6 @@ export interface AppStateData {
   scheduledRecordings: ScheduledRecording[]; activeRecordingId: string | null; activeRecordingPath: string | null;
   discoverProgress: { running: boolean; stage: string; done: number; total: number; foundPlaylists: number; aliveRoutes: number } | null;
 }
-
 export interface AppStore extends AppStateData {
   getEnabledChannels: () => ChannelRoute[]; getMergedChannels: () => MergedChannel[];
   getGroups: () => { name: string; count: number; hidden: boolean }[]; getEpgIndex: () => EpgIndex;
@@ -55,35 +53,25 @@ export interface AppStore extends AppStateData {
   setSourceRefreshHours: (id: string, h: number) => void; setSourceTier: (id: string, tier: SourceTier) => void;
   detectNetworkRegion: () => Promise<void>; runDueSilentRefreshes: () => Promise<void>;
   syncAllSourcesAndEpg: () => Promise<{ channels: number; epg: number }>; autoDiscoverOpenSources: () => Promise<void>;
-  playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram, fullscreen?: boolean) => void;
-  playDirectUrl: (rawUrl: string, title?: string) => boolean;
-  switchRoute: (channelKey: string, route: ChannelRoute) => void; cycleRoute: (step?: 1 | -1) => ChannelRoute | null;
-  autoFailoverRoute: () => boolean; stopPlayback: () => void;
+  playChannel: (merged: MergedChannel, route?: ChannelRoute, catchup?: EpgProgram, fullscreen?: boolean) => void; playDirectUrl: (rawUrl: string, title?: string) => boolean;
+  switchRoute: (channelKey: string, route: ChannelRoute) => void; cycleRoute: (step?: 1 | -1) => ChannelRoute | null; autoFailoverRoute: () => boolean; stopPlayback: () => void;
   setFullscreenPlayer: (full: boolean) => void; setIsPlaying: (playing: boolean) => void; zapChannel: (dir: 'next' | 'prev') => void;
-  toggleInstantRecording: () => Promise<string>; toggleScheduleRecording: (ch: MergedChannel, prog: EpgProgram) => boolean;
-  tickScheduledRecordings: (now?: number) => Promise<void>;
+  toggleInstantRecording: () => Promise<string>; toggleScheduleRecording: (ch: MergedChannel, prog: EpgProgram) => boolean; tickScheduledRecordings: (now?: number) => Promise<void>;
   toggleFavorite: (key: string) => void; toggleGroupHidden: (group: string) => void; toggleSourceEnabled: (id: string) => void; removeSource: (id: string) => void;
-  addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string; tier?: SourceTier }) => Promise<void>;
-  addXtreamSource: (p: { name: string; host: string; username: string; password: string }) => Promise<void>;
+  addM3uSource: (p: { name: string; url?: string; rawContent?: string; epgUrl?: string; tier?: SourceTier }) => Promise<void>; addXtreamSource: (p: { name: string; host: string; username: string; password: string }) => Promise<void>;
   refreshSource: (id: string) => Promise<void>; refreshEpgFromUrl: (url: string) => Promise<number>; oneClickRefreshEpg: () => Promise<number>;
   hydrateLargeData: () => Promise<void>; runHealthProbe: (limit?: number) => Promise<void>; probeChannelRoutes: (channelKey: string, autoSwitch?: boolean) => Promise<void>; importSelectedIndexChannels: (chs: ChannelRoute[]) => void;
-  updateGlobalHeaders: (patch: Partial<GlobalHeadersConfig>) => void;
+  updateGlobalHeaders: (patch: Partial<GlobalHeadersConfig>) => void; updatePlayerSettings: (patch: Partial<PlayerSettings>) => void;
   addCleanerRule: (r: Omit<NameCleanerRule, 'id'>) => void; toggleCleanerRule: (id: string) => void; removeCleanerRule: (id: string) => void;
-  updatePlayerSettings: (patch: Partial<PlayerSettings>) => void;
   addScriptService: (svc: Omit<ScriptServiceItem, 'id' | 'running'>) => void; toggleScriptService: (id: string) => Promise<void>; removeScriptService: (id: string) => Promise<void>;
   setPinLock: (pin: string) => Promise<void>; clearPinLock: () => void; lockApp: () => void; unlockWithPin: (pin: string) => Promise<boolean>;
   exportBackupJson: () => string; importBackupJson: (json: string) => void; resetDemoData: () => void;
 }
-
 const init = loadPersisted() as Partial<AppStateData>;
 const DEMO_EPG_INDEX = buildEpgIndex(DEMO_EPG);
-
 export const useAppStore = create<AppStore>((set, get) => {
-  let timer: number | null = null;
-  let savedChRef: ChannelRoute[] | null = init.channels ?? null;
-  let pinFails = 0;
+  let [timer, savedChRef, pinFails]: [number | null, ChannelRoute[] | null, number] = [null, init.channels ?? null, 0];
   const probedKeyAt = new Map<string, number>();
-
   const persistNow = () => {
     if (timer !== null) window.clearTimeout(timer);
     timer = window.setTimeout(() => {
@@ -103,7 +91,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   const verifyRoutes = async (raw: ChannelRoute[], label: string, maxVerify = LIMITS.MAX_VERIFY_ON_IMPORT): Promise<ChannelRoute[]> => {
     const { networkRegion, detectedRegion, verifyOnImport, pruneOfflineOnImport, globalHeaders, playerSettings } = get();
     const [region, noAds] = [resolveEffectiveRegion(networkRegion, detectedRegion), playerSettings.filterAds !== false];
-    const clean = noAds ? raw.filter((c) => !isAdChannel(c.name, c.group, c.url)) : raw;
+    const clean = noAds ? raw.filter((c) => !isAdChannel(c.name, c.group, c.url) && !isMismatchedChannelRoute(c.name, c.url)) : raw;
     const compat = pruneOfflineOnImport ? clean.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || c.sourceTier === 1 || isRouteCompatibleWithRegion(c.url, region)) : clean;
     if (!verifyOnImport || !compat.length) return compat;
     const head = Math.min(compat.length, maxVerify);
@@ -127,9 +115,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     if (!parsed.channels.length) throw new Error('未解析到有效频道，请检查 M3U/TXT 格式');
     const preVerified = effTier === 1 || Boolean(urlHint && /QingYan1012\/streamtv-sources/i.test(urlHint));
     const region = resolveEffectiveRegion(get().networkRegion, get().detectedRegion);
-    const finalCh = preVerified
-      ? (get().pruneOfflineOnImport && effTier !== 1 ? parsed.channels.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || isRouteCompatibleWithRegion(c.url, region)) : parsed.channels)
-      : await verifyRoutes(parsed.channels, `「${title}」`);
+    const baseCh = get().playerSettings.filterAds !== false ? parsed.channels.filter((c) => !isAdChannel(c.name, c.group, c.url) && !isMismatchedChannelRoute(c.name, c.url)) : parsed.channels;
+    const finalCh = preVerified ? (get().pruneOfflineOnImport && effTier !== 1 ? baseCh.filter((c) => /^(udp|rtp):\/\//i.test(c.url) || isRouteCompatibleWithRegion(c.url, region)) : baseCh) : await verifyRoutes(baseCh, `「${title}」`);
     const finalEpg = epgHint?.trim() || parsed.epgUrl;
     set((s) => ({
       sources: s.sources.map((x) => (x.id === id ? { ...x, tier: effTier, epgUrl: x.epgUrl || finalEpg, channelCount: (finalCh.length || parsed.channels.length), lastUpdated: Date.now(), status: 'ready', errorMessage: undefined } : x)),
@@ -140,7 +127,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   };
   const getEnabledChannels = memoDeps(() => {
     const [tierMap, noAds] = [new Map(get().sources.filter((s) => s.enabled).map((s) => [s.id, s.tier ?? 2])), get().playerSettings.filterAds !== false];
-    return get().channels.filter((c) => tierMap.has(c.sourceId) && (!noAds || !isAdChannel(c.name, c.group, c.url))).map((c) => (c.sourceTier === tierMap.get(c.sourceId) ? c : { ...c, sourceTier: tierMap.get(c.sourceId) }));
+    return get().channels.filter((c) => tierMap.has(c.sourceId) && (!noAds || (!isAdChannel(c.name, c.group, c.url) && !isMismatchedChannelRoute(c.name, c.url)))).map((c) => (c.sourceTier === tierMap.get(c.sourceId) ? c : { ...c, sourceTier: tierMap.get(c.sourceId) }));
   }, () => [get().sources, get().channels, get().playerSettings.filterAds]);
   const getMergedChannels = memoDeps(
     () => mergeChannels(getEnabledChannels(), new Set(get().favorites), get().preferredRouteByKey, get().cleanerRules, LIMITS.MAX_ROUTES_PER_CHANNEL, get().playerSettings.maxLatencyMs ?? LIMITS.LATENCY_DEFAULT_MS),
@@ -151,9 +138,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     for (const m of getMergedChannels()) counts.set(m.group, (counts.get(m.group) ?? 0) + 1);
     return Array.from(counts, ([name, count]) => ({ name, count, hidden: hidden.has(name) }));
   }, () => [getMergedChannels(), get().hiddenGroups]);
-
   const autoTv = typeof window !== 'undefined' && (Boolean(window.NexusAndroid?.isTvDevice?.()) || isTvUserAgent(navigator.userAgent));
-
   return {
     activeTab: 'live', theme: init.theme ?? 'dark', tvMode: init.tvMode ?? autoTv, sidebarCompact: init.sidebarCompact ?? false,
     liveViewMode: init.liveViewMode ?? 'merged', commandPaletteOpen: false, sources: init.sources ?? DEMO_SOURCES,
@@ -169,12 +154,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     importVerifyStatus: null, indexPagesText: init.indexPagesText ?? DEFAULT_INDEX_PAGES_TEXT,
     epgUpdatedAt: init.epgUpdatedAt ?? 0, syncingAll: false, officialPid: '600001859', officialFullscreen: false,
     scheduledRecordings: init.scheduledRecordings ?? [], activeRecordingId: null, activeRecordingPath: null, discoverProgress: null,
-
     getEnabledChannels, getMergedChannels, getGroups,
-    getEpgIndex: () => get().epgIndex,
-    getCurrentProgram: (ch) => findActiveProgram(get().epgIndex, ch),
-    getProgramsForChannel: (ch) => lookupChannelPrograms(get().epgIndex, ch),
-
+    getEpgIndex: () => get().epgIndex, getCurrentProgram: (ch) => findActiveProgram(get().epgIndex, ch), getProgramsForChannel: (ch) => lookupChannelPrograms(get().epgIndex, ch),
     setActiveTab: (activeTab) => set((s) => ({ activeTab, officialFullscreen: activeTab === 'official' ? s.officialFullscreen : false })),
     openOfficialChannel: (officialPid, fullscreen = false) => set({ officialPid, officialFullscreen: fullscreen, activeTab: 'official', isFullscreenPlayer: false, activePlayUrl: null, isPlaying: false }),
     setOfficialFullscreen: (officialFullscreen) => set({ officialFullscreen }),

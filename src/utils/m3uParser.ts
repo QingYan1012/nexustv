@@ -4,11 +4,9 @@ import { sanitizeGroupName } from './channelMerge.ts';
 import { fetchNativeOrWeb } from './tauriBridge.ts';
 
 export interface ParsedPlaylist { channels: ChannelRoute[]; epgUrl?: string; }
-
 const VOD_GROUP_RE = /电影点播|剧集|电视剧|综艺点播|动漫点播|vod|movie|series/i;
 const VOD_EXT_RE = /\.(mp4|mkv|avi|mov)(\?|$)/i;
 const STREAM_PROTO_RE = /^(https?|rtmp|rtsp|udp|rtp):\/\//i;
-
 function inferQuality(text: string, res?: string, kbps?: number): string | undefined {
   const s = res ? `${text} ${res}` : text;
   if (/4k|2160p|uhd|3840x/i.test(s) || (kbps && kbps >= 12000)) return '4K';
@@ -16,12 +14,10 @@ function inferQuality(text: string, res?: string, kbps?: number): string | undef
   if (/720p|\bhd\b|高清|1280x/i.test(s) || (kbps && kbps >= 1800)) return 'HD';
   return /480p|576p|\bsd\b|标清/i.test(s) ? 'SD' : undefined;
 }
-
 const splitDollarLabel = (raw: string): [string, string] => {
   const idx = raw.indexOf('$');
   return idx > 8 ? [raw.slice(0, idx).trim(), raw.slice(idx + 1).trim()] : [raw, ''];
 };
-
 function scanAttrs(header: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0, len = header.length; i < len;) {
@@ -45,7 +41,6 @@ function scanAttrs(header: string): Record<string, string> {
   }
   return out;
 }
-
 export function parseM3U(content: string, sourceId: string, sourceName: string, sourceTier?: SourceTier): ParsedPlaylist {
   const intern = createStringInterner(8192);
   const [sId, sName] = [intern(sourceId), intern(sourceName)];
@@ -53,7 +48,6 @@ export function parseM3U(content: string, sourceId: string, sourceName: string, 
   const len = content.length;
   const channels: ChannelRoute[] = [];
   let epgUrl: string | undefined;
-
   const head = content.slice(pos, Math.min(len, pos + 1024));
   if (!head.includes('#EXTM3U') && !head.includes('#EXTINF:') && (head.includes(',http') || head.includes(',rtp') || head.includes(',udp') || head.includes('#genre#'))) {
     let [group, idx] = ['默认分组', 0];
@@ -77,7 +71,6 @@ export function parseM3U(content: string, sourceId: string, sourceName: string, 
     }
     return { channels };
   }
-
   let [extinf, extgrp, idx] = ['', '', 0];
   let vlcUa: string | undefined;
   let vlcRef: string | undefined;
@@ -122,7 +115,7 @@ export function parseM3U(content: string, sourceId: string, sourceName: string, 
       for (let i = 0; i < extinf.length; i++) {
         const c = extinf.charCodeAt(i);
         if (c === 34 || c === 39) q = q === c ? 0 : q || c;
-        else if (c === 44 && !q) comma = i;
+        else if (c === 44 && !q) { comma = i; break; }
       }
       attrs = scanAttrs(comma === -1 ? extinf : extinf.slice(0, comma));
       if (comma !== -1 && extinf.slice(comma + 1).trim()) name = extinf.slice(comma + 1).trim();
@@ -146,14 +139,12 @@ export function parseM3U(content: string, sourceId: string, sourceName: string, 
   }
   return { channels, epgUrl };
 }
-
 export function buildMirrorCandidates(url: string): string[] {
   const m = url.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i) ?? url.match(/^https?:\/\/(?:gcore|fastly|cdn)\.jsdelivr\.net\/gh\/([^/]+)\/([^@]+)@([^/]+)\/(.+)$/i);
   if (!m) return [url];
   const [, owner, repo, branch, p] = m;
   return Array.from(new Set([`https://gcore.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`, `https://fastly.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`, `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${p}`, `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${p}`]));
 }
-
 export async function fetchTextWithMirrors(url: string): Promise<string> {
   let lastErr: unknown;
   for (const c of buildMirrorCandidates(url)) { try { return await fetchNativeOrWeb(c); } catch (e) { lastErr = e; } }

@@ -6,7 +6,7 @@ import { sanitizeMediaUrl } from '../../contracts.ts';
 import { decodeYspProtobufPrograms, findOfficialChannel, officialBackupUrl } from '../../data/officialLive.ts';
 import { STREAMTV_SOURCE_PRESETS } from '../../data/presets.ts';
 import type { ChannelRoute } from '../../types/iptv.ts';
-import { channelBadgeMeta, classifyLogoPixels, inferInitialLogoInk, isAdChannel, isAudioCompanion, isMergedAudioChannel, mergeChannels, resolveChannelLogos, rewriteLogoMirror } from '../channelMerge.ts';
+import { channelBadgeMeta, channelMergeKey, classifyLogoPixels, inferInitialLogoInk, isAdChannel, isAudioCompanion, isMergedAudioChannel, isMismatchedChannelRoute, mergeChannels, resolveChannelLogos, rewriteLogoMirror } from '../channelMerge.ts';
 import { packChannelsCompact, unpackChannelsCompact } from '../idbStorage.ts';
 import { parseM3U } from '../m3uParser.ts';
 import { buildPlayableUrl, rewriteMulticastUrl } from '../tauriBridge.ts';
@@ -165,4 +165,48 @@ test('Universal station logo resolver rewrites dead mirrors to GCore CDN and inf
   assert.equal(classifyLogoPixels(mkImg([15, 18, 24, 255]), 4, 4), 'dark');
   assert.equal(classifyLogoPixels(mkImg([240, 130, 20, 255]), 4, 4), 'color');
   assert.equal(classifyLogoPixels(mkImg([255, 255, 255, 255], true), 4, 4), 'solid');
+});
+
+test('Anti-cross-channel guards isolate CCTV-4K/8K/Europe/Pay-TV merge keys, block hijacked URLs & provincial domains, and diversify hosts', () => {
+  // 1. CCTV-4K / CCTV-8K / CCTV-4欧洲 / CCTV-4美洲 / Pay-TV must never collide with CCTV-1..17
+  assert.equal(channelMergeKey('CCTV-4K 超高清'), 'cctv-4k');
+  assert.equal(channelMergeKey('[UHD] CCTV8K'), 'cctv-8k');
+  assert.equal(channelMergeKey('CCTV-4 4K'), 'cctv-4');
+  assert.equal(channelMergeKey('CCTV-4欧洲'), 'cctv-4-欧洲');
+  assert.equal(channelMergeKey('CCTV-4美洲'), 'cctv-4-美洲');
+  assert.notEqual(channelMergeKey('CCTV6第一剧场'), 'cctv-6');
+  assert.notEqual(channelMergeKey('CCTV5+台球'), 'cctv-5+');
+  assert.notEqual(channelMergeKey('CCTV5+风暴剧场'), 'cctv-5+');
+  assert.notEqual(channelMergeKey('CC TV Entertainment'), 'cctv');
+
+  // 2. Mismatched route filter blocks known hijacks, CCTV URL slug contradictions, and wrong-province official CDNs
+  assert.equal(isMismatchedChannelRoute('CCTV-1', 'http://39.77.159.206:4002/rtp/239.253.254.89:8000'), true);
+  assert.equal(isMismatchedChannelRoute('天津卫视', 'http://39.77.159.206:4002/rtp/239.253.254.89:8000'), false);
+  assert.equal(isMismatchedChannelRoute('CCTV-1', 'http://php.jdshipin.com/TVOD/iptv.php?id=rthk33'), true);
+  assert.equal(isMismatchedChannelRoute('香港电台RTHK33', 'http://php.jdshipin.com/TVOD/iptv.php?id=rthk33'), false);
+  assert.equal(isMismatchedChannelRoute('CCTV-4', 'http://192.151.150.154/live/cctv4k.m3u8'), true);
+  assert.equal(isMismatchedChannelRoute('CCTV-4K', 'http://192.151.150.154/live/cctv4k.m3u8'), false);
+  assert.equal(isMismatchedChannelRoute('CCTV-8', 'http://192.151.150.154/live/cctv8k.m3u8'), true);
+  assert.equal(isMismatchedChannelRoute('兵器科技', 'http://example.com/live/gfjs.m3u8'), true);
+  assert.equal(isMismatchedChannelRoute('CCTV-7 国防军事', 'http://example.com/live/gfjs.m3u8'), false);
+  assert.equal(isMismatchedChannelRoute('内蒙古卫视', 'https://ali-m-l.cztv.com/channels/lantian/channel007/1080p.m3u8'), true);
+  assert.equal(isMismatchedChannelRoute('浙江卫视', 'https://ali-m-l.cztv.com/channels/lantian/channel001/1080p.m3u8'), false);
+  assert.equal(isMismatchedChannelRoute('东南卫视', 'https://live.zohi.tv/video/s10001-fztv-3/index.m3u8'), true);
+  assert.equal(isMismatchedChannelRoute('福州生活', 'https://live.zohi.tv/video/s10001-fztv-3/index.m3u8'), false);
+  assert.equal(isMismatchedChannelRoute('2026-12-1008:42:50', 'http://120.76.248.139/live/4200000489.m3u8'), true);
+
+  // 3. Quote-aware #EXTINF parser preserves quoted UA commas AND unquoted title commas
+  const m3u = '#EXTM3U\n#EXTINF:-1 http-user-agent="Mozilla/5.0 (KHTML, like Gecko) Chrome/126.0" group-title="央视频道",CCTV-1,综合\nhttp://1.2.3.4/live/cctv1.m3u8\n';
+  const parsed = parseM3U(m3u, 's1', '测试');
+  assert.equal(parsed.channels[0].name, 'CCTV-1,综合');
+
+  // 4. mergeChannels drops mismatched routes and promotes distinct hosts ahead of duplicate same-host clones
+  const mixed: ChannelRoute[] = [
+    { id: 'hijack-tj', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1', url: 'http://39.77.159.206:4002/rtp/239.253.254.89:8000', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 120 },
+    { id: 'hostA-1', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1', url: 'http://120.76.248.139:8088/live/488.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 150 },
+    { id: 'hostA-2', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1', url: 'http://120.76.248.139:8088/live/489.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 160 },
+    { id: 'hostB-1', sourceId: 's1', sourceName: 'S1', name: 'CCTV-1', url: 'http://183.207.248.71/live/cctv1.m3u8', group: '央视频道', quality: '1080P', health: 'healthy', latencyMs: 240 },
+  ];
+  const merged = mergeChannels(mixed, new Set(), {}, []);
+  assert.deepEqual(merged[0].routes.map((r) => r.id), ['hostA-1', 'hostB-1', 'hostA-2']);
 });
