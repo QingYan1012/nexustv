@@ -1,131 +1,301 @@
 #EXTM3U x-tvg-url="https://epg.51zmt.top:8000/e.xml"
-#EXTINF:-1 tvg-id="HLDQDTV.kr@SD" tvg-logo="https://i.imgur.com/byss0Ld.png" group-title="General",HLDQ-DTV (406p) [Not 24/7]
-http://61.85.197.53:1935/jtv_live/myStream/playlist.m3u8
-#EXTINF:-1 tvg-id="HLDRDTV.kr@SD" tvg-logo="https://i.imgur.com/zVunmpQ.png" group-title="General",HLDR-DTV (540p) [Not 24/7]
-http://1.222.207.80:1935/live/cjbtv/playlist.m3u8
-#EXTINF:-1 tvg-id="KCTV.kr@SD" tvg-logo="https://i.imgur.com/IHkZpaI.png" group-title="General",KCTV (720p) [Not 24/7]
-http://119.77.96.184:1935/chn05/chn05/playlist.m3u8
 #EXTINF:-1 tvg-id="TVBSAsia.tw@SD" tvg-logo="https://i.imgur.com/4S1rkhm.png" group-title="Entertainment",TVBS-Asia (1080p)
 http://38.64.72.148/hls/modn/list/4005/playlist.m3u8
-#EXTINF:-1 tvg-id="28" tvg-name="CCTV-02咪咕" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="5359kbps" x-resolution="1280x720" group-title="央视频道",CCTV-2
-http://38.75.136.137:98/gslb/dsdqbv/cctv2hd.m3u8?auth=test20251009
-#EXTINF:-1 tvg-id="98" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://39.77.160.41:4002/rtp/239.253.254.77:8000
-#EXTINF:-1 tvg-id="147" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://39.77.156.13:4002/rtp/239.253.254.77:8000
+#EXTINF:-1 tvg-id="EBCMovie.tw@SD" tvg-logo="https://i.imgur.com/wCHFqoD.png" group-title="Movies",EBC Movie
+http://70.39.201.210/gatt/?id=gat%3A%3Aebc-movie
+#EXTINF:-1 tvg-id="MNBWorld.mn@SD" tvg-logo="https://www.mongolsat.mn/assets/img/channel/22.png" http-user-agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36" group-title="General",MNB World (1080p)
+https://cdn4.skygo.mn/live/disk1/MNB_World/DASH-FTA/MNB_World.mpd
 #EXTINF:-1 tvg-id="102" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
 http://27.223.171.91:4000/rtp/239.253.254.77:8000
-#EXTINF:-1 tvg-id="156" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://112.109.206.234:9999/rtp/239.255.40.35:8208
+#EXTINF:-1 tvg-id="149" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://39.77.157.208:4002/rtp/239.253.254.77:8000
+#EXTINF:-1 tvg-id="CCTV-1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://39.77.160.41:4002/rtp/239.253.254.77:8000
+#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://123.117.173.7:8118/rtp/239.3.1.129:8008
 #EXTINF:-1 tvg-id="157" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
 http://123.112.210.241:4022/rtp/239.3.1.129:8008
-#EXTINF:-1 tvg-id="120" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://123.117.173.7:8118/rtp/239.3.1.129:8008
-#EXTINF:-1 tvg-id="63" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://120.0.49.216:9999/rtp/239.253.92.83:8012
-#EXTINF:-1 tvg-id="12" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://220.169.100.41:10087/udp/239.76.246.151:1234
-#EXTINF:-1 tvg-id="81" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://27.223.171.91:4000/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-id="60" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://111.226.232.87:10010/rtp/239.254.200.45:8008
-#EXTINF:-1 tvg-id="83" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://27.223.9.202:4001/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="11264kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://221.221.137.78:8000/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="11499kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://120.211.62.180:8000/hls/2/index.m3u8
-#EXTINF:-1 tvg-id="122" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://39.77.22.38:4002/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-id="60" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://121.29.90.151:7077/rtp/239.253.92.190:6065
-#EXTINF:-1 tvg-id="80" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://112.225.12.74:22222/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-id="119" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://39.77.156.13:4002/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-id="79" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://39.77.160.41:4002/rtp/239.253.254.232:8000
-#EXTINF:-1 tvg-id="59" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://120.0.49.216:9999/rtp/239.253.92.190:6065
-#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11277kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://221.221.137.78:8000/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="545932" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11075kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://120.211.62.180:8000/hls/1/index.m3u8
-#EXTINF:-1 tvg-id="56" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://111.226.232.87:10010/rtp/239.254.200.158:6000
-#EXTINF:-1 tvg-id="10" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://220.169.100.41:10087/udp/239.76.246.152:1234
-#EXTINF:-1 tvg-id="CCTV-1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="9683kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://122.136.195.178:8085/hls/1/index.m3u8
-#EXTINF:-1 tvg-id="68" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://111.122.65.130:4000/rtp/238.255.2.11:5999
-#EXTINF:-1 tvg-id="26" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="4500kbps" x-resolution="1280x720" group-title="央视频道",CCTV-3
-http://192.151.150.154/live/cctv3hd.m3u8
-#EXTINF:-1 tvg-id="24" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="4500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://69.30.245.50/live/cctv3.m3u8
-#EXTINF:-1 tvg-id="75" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://27.223.171.91:4000/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11021kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://112.46.85.60:8009/hls/501/index.m3u8
-#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="8788kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
-http://113.90.154.189:9901/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="115" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://117.9.44.129:8188/rtp/225.1.1.158:5002
-#EXTINF:-1 tvg-id="112" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://39.77.157.208:4002/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="CCTV-2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="7224kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://221.7.49.226:50085/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8801kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://113.90.154.189:9901/tsfile/live/0003_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="CCTV2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
-http://113.90.154.189:9901/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="77" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://27.223.9.202:4001/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="73" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://39.77.160.41:4002/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="76" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://39.77.161.195:4002/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="9" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://220.169.100.41:10087/udp/239.76.253.153:9000
-#EXTINF:-1 tvg-id="30" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="9722kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://122.136.195.178:8085/hls/3/index.m3u8
 #EXTINF:-1 tvg-id="4" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
 http://220.169.109.72:802/udp/239.76.253.151:9000
-#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="13000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+#EXTINF:-1 tvg-id="CCTV-1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://220.169.100.41:10087/udp/239.76.246.151:1234
+#EXTINF:-1 tvg-id="CCTV2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="5359kbps" x-resolution="1280x720" group-title="央视频道",CCTV-2
+http://38.75.136.137:98/gslb/dsdqbv/cctv2hd.m3u8?auth=test20251009
+#EXTINF:-1 tvg-id="545932" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11075kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://120.211.62.180:8000/hls/1/index.m3u8
+#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="8788kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://113.90.154.189:9901/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="156" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://112.109.206.234:9999/rtp/239.255.40.35:8208
+#EXTINF:-1 tvg-id="147" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://39.77.156.13:4002/rtp/239.253.254.77:8000
+#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11070kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://112.46.85.60:8009/hls/501/index.m3u8
+#EXTINF:-1 tvg-id="77" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://111.122.65.130:4000/rtp/238.255.2.91:5999
+#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="11277kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://221.221.137.78:8000/tsfile/live/0001_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="63" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://120.0.49.216:9999/rtp/239.253.92.83:8012
+#EXTINF:-1 tvg-id="CCTV1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="9683kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://122.136.195.178:8085/hls/1/index.m3u8
+#EXTINF:-1 tvg-id="46" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://117.8.142.119:8834/rtp/225.1.1.120:5002
+#EXTINF:-1 tvg-id="52" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://171.8.138.140:8800/rtp/239.16.20.1:10010
+#EXTINF:-1 tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="11499kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://120.211.62.180:8000/hls/2/index.m3u8
+#EXTINF:-1 tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="11264kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://221.221.137.78:8000/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://113.90.154.189:9901/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="23" tvg-name="CCTV-02咪咕" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="4500kbps" x-resolution="1280x720" group-title="央视频道",CCTV-2
+http://173.208.212.130:8181/720p/cctv2hd.m3u8
+#EXTINF:-1 tvg-id="81" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://27.223.171.91:4000/rtp/239.253.254.232:8000
+#EXTINF:-1 tvg-id="79" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://39.77.160.41:4002/rtp/239.253.254.232:8000
+#EXTINF:-1 tvg-id="119" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://39.77.156.13:4002/rtp/239.253.254.232:8000
+#EXTINF:-1 tvg-id="80" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://112.225.12.74:22222/rtp/239.253.254.232:8000
+#EXTINF:-1 tvg-id="68" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://111.122.65.130:4000/rtp/238.255.2.11:5999
+#EXTINF:-1 tvg-id="59" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://120.0.49.216:9999/rtp/239.253.92.190:6065
+#EXTINF:-1 tvg-id="56" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://111.226.232.87:10010/rtp/239.254.200.158:6000
+#EXTINF:-1 tvg-id="50" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://111.227.202.189:4022/rtp/239.254.200.158:6000
+#EXTINF:-1 tvg-id="36" tvg-name="CCTV-02咪咕" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="8801kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://218.104.239.114:9901/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="13408kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
 http://112.46.85.60:8009/hls/3/index.m3u8
-#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://221.221.137.78:8000/tsfile/live/0004_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="62" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://111.122.65.130:4000/rtp/238.255.2.133:5999
-#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="10484kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://122.136.195.178:8085/hls/4/index.m3u8
-#EXTINF:-1 tvg-id="545935" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="10803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://120.211.62.180:8000/hls/4/index.m3u8
-#EXTINF:-1 tvg-id="120" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://39.77.157.208:4002/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8801kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://113.90.154.189:9901/tsfile/live/0003_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV-2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="7224kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://221.7.49.226:50085/tsfile/live/0002_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV-3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="9722kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://122.136.195.178:8085/hls/3/index.m3u8
+#EXTINF:-1 tvg-id="CCTV2" tvg-name="CCTV-2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" x-bitrate="8255kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-2
+http://222.223.41.27:8888/hls/2/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-1" tvg-name="CCTV-1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" x-bitrate="9082kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-1
+http://120.40.39.246:352/newlive/live/hls/1/live.m3u8
+#EXTINF:-1 tvg-id="75" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://27.223.171.91:4000/rtp/239.253.254.191:8000
+#EXTINF:-1 tvg-id="112" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://39.77.157.208:4002/rtp/239.253.254.191:8000
+#EXTINF:-1 tvg-id="CCTV-3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://39.77.160.41:4002/rtp/239.253.254.191:8000
 #EXTINF:-1 tvg-id="CCTV-3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8443kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
 http://112.27.145.212:9902/tsfile/live/1502_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-id="122" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://39.77.22.38:4002/rtp/239.253.254.111:8000
-#EXTINF:-1 tvg-id="60" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://120.0.49.216:9999/rtp/239.253.92.251:6141
-#EXTINF:-1 tvg-id="124" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://112.109.206.234:9999/rtp/239.255.40.198:8208
-#EXTINF:-1 tvg-id="125" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://123.112.210.241:4022/rtp/239.3.1.105:8092
-#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="8801kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://113.90.154.189:9901/tsfile/live/0004_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="115" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://117.9.44.129:8188/rtp/225.1.1.158:5002
 #EXTINF:-1 tvg-id="111" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
 http://39.77.156.13:4002/rtp/239.253.254.191:8000
-#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="8361kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://222.223.41.27:8888/hls/4/index.m3u8
-#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8008kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+#EXTINF:-1 tvg-id="76" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://39.77.161.195:4002/rtp/239.253.254.191:8000
+#EXTINF:-1 tvg-id="CCTV-3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://220.169.100.41:10087/udp/239.76.253.153:9000
+#EXTINF:-1 tvg-id="CCTV-3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://123.112.181.227:4022/rtp/239.3.1.172:8001
+#EXTINF:-1 tvg-id="77" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://27.223.9.202:4001/rtp/239.253.254.191:8000
+#EXTINF:-1 tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8756kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://59.172.112.202:8000/hls/3/index.m3u8
+#EXTINF:-1 tvg-id="57" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://106.120.39.118:4022/rtp/225.1.8.88:8000
+#EXTINF:-1 tvg-id="41" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://117.8.143.247:8834/rtp/225.1.1.158:5002
+#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8062kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
 http://121.57.88.206:898/hls/3/index.m3u8
-#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="9039kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://120.40.39.246:352/newlive/live/hls/4/live.m3u8
-#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8663kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+#EXTINF:-1 tvg-id="CCTV3" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="8668kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
 http://120.40.39.246:352/newlive/live/hls/3/live.m3u8
-#EXTINF:-1 tvg-id="18" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
-http://58.48.104.57:4022/rtp/239.69.1.122:10370
+#EXTINF:-1 tvg-id="545935" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="11026kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://120.211.62.180:8000/hls/4/index.m3u8
+#EXTINF:-1 tvg-id="62" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://111.122.65.130:4000/rtp/238.255.2.133:5999
+#EXTINF:-1 tvg-id="29" tvg-name="CCTV-3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-3
+http://122.246.147.102:8188/udp/233.50.201.196:5140
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="4500kbps" x-resolution="1280x720" group-title="央视频道",CCTV-4
+http://192.151.150.154/live/cctv4hd.m3u8
+#EXTINF:-1 tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="4500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://173.208.212.130:8181/1080p/cctv4hd.m3u8
 #EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="8801kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
-http://120.198.95.220:9901/tsfile/live/1018_1.m3u8?key=txiptv&playlive=1&down=1
+http://113.90.154.189:9901/tsfile/live/0004_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="10484kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://122.136.195.178:8085/hls/4/index.m3u8
+#EXTINF:-1 tvg-id="cctv4k" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://192.151.150.154/live/cctv4k.m3u8
+#EXTINF:-1 tvg-id="CCTV-4K" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://192.187.124.34:81/live/cctv4ka.m3u8
+#EXTINF:-1 tvg-id="CCTV4K" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://38.75.136.137:98/gslb/dsdqbv/cctv4k.m3u8?auth=test20251009
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="4500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv4hd
+#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://221.221.137.78:8000/tsfile/live/0004_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="119" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://39.77.156.13:4002/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="120" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://39.77.157.208:4002/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="119" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://119.6.178.139:8188/rtp/239.0.0.13:5140
+#EXTINF:-1 tvg-id="CCTV4K" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv4k
+#EXTINF:-1 tvg-id="124" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://112.109.206.234:9999/rtp/239.255.40.198:8208
+#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="9295kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://120.40.39.246:352/newlive/live/hls/4/live.m3u8
+#EXTINF:-1 tvg-id="CCTV4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://39.77.161.195:4002/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://39.77.160.41:4002/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="84" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://27.223.9.202:4001/rtp/239.253.254.111:8000
+#EXTINF:-1 tvg-id="125" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://123.112.210.241:4022/rtp/239.3.1.105:8092
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://171.8.138.140:8800/rtp/239.16.20.4:10040
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://220.169.100.41:10087/udp/239.76.253.154:9000
+#EXTINF:-1 tvg-id="CCTV4K" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://104.152.209.49:8181/720p/cctv4k.m3u8
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://121.29.90.151:7077/rtp/239.253.93.134:6631
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://119.6.178.139:8188/rtp/239.0.0.184:5140
+#EXTINF:-1 tvg-id="CCTV-4K超" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://61.145.188.90:50055/udp/239.77.0.174:5146
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://60.4.28.38:8077/rtp/239.253.93.134:6631
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://120.0.49.216:9999/rtp/239.253.93.134:6631
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://202.99.136.208:8188/rtp/239.253.93.134:6631
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://220.169.109.72:802/udp/239.76.254.64:9000
+#EXTINF:-1 tvg-id="CCTV-4K超" tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://121.10.7.16:4000/udp/239.77.0.174:5146
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://59.174.161.8:4022/rtp/239.69.1.12:9712
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://220.169.100.41:10087/udp/239.76.254.101:9000
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://171.213.231.93:8188/udp/239.94.0.20:5140
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="3840x2160" group-title="央视频道",CCTV-4K
+http://124.112.188.31:4022/rtp/238.1.78.137:6968
+#EXTINF:-1 tvg-id="CCTV5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="11275kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://221.221.137.78:8000/tsfile/live/0005_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://113.90.154.189:9901/tsfile/live/0018_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV-4K超高清" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://107.150.60.122/live/cctv4k.m3u8
+#EXTINF:-1 tvg-id="CCTV-4K超高清" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://198.204.228.26/live/cctv4k.m3u8
+#EXTINF:-1 tvg-id="81" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://39.77.160.41:4002/rtp/239.253.254.192:8000
+#EXTINF:-1 tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="8983kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://59.172.112.202:8000/hls/5/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="9345kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://122.136.195.178:8085/hls/5/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="5022kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv6hd
+#EXTINF:-1 tvg-id="124" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://117.9.44.129:8188/rtp/225.1.1.160:5002
+#EXTINF:-1 tvg-id="CCTV5+" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="10985kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://120.211.62.180:8000/hls/18/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-4" tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="4500kbps" x-resolution="1280x720" group-title="央视频道",CCTV-4
+http://107.150.60.122/live/cctv4hd.m3u8
+#EXTINF:-1 tvg-id="85" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://27.223.9.202:4001/rtp/239.253.254.192:8000
+#EXTINF:-1 tvg-id="46" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://117.8.143.247:8834/rtp/225.1.1.160:5002
+#EXTINF:-1 tvg-id="120" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://39.77.156.13:4002/rtp/239.253.254.192:8000
+#EXTINF:-1 tvg-id="81" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://27.223.171.91:4000/rtp/239.253.254.192:8000
+#EXTINF:-1 tvg-id="121" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://39.77.157.208:4002/rtp/239.253.254.192:8000
+#EXTINF:-1 tvg-id="126" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://123.112.210.241:4022/rtp/239.3.1.173:8001
+#EXTINF:-1 tvg-id="62" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://106.120.39.118:4022/rtp/225.1.8.89:8000
+#EXTINF:-1 tvg-id="70" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://111.122.65.130:4000/rtp/238.255.2.134:5999
+#EXTINF:-1 tvg-id="118" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://223.8.183.65:8066/udp/239.1.1.11:8011
+#EXTINF:-1 tvg-id="CCTV-5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="8009kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://222.223.41.27:8888/hls/5/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://1.56.158.87:4022/rtp/229.58.190.60:5000
+#EXTINF:-1 tvg-id="87" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://39.77.160.41:4002/rtp/239.253.254.80:8000
+#EXTINF:-1 tvg-id="57" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5
+http://111.227.202.189:4022/rtp/239.254.201.153:7206
+#EXTINF:-1 tvg-id="CCTV5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="9205kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://120.40.39.246:352/newlive/live/hls/6/live.m3u8
+#EXTINF:-1 tvg-id="CCTV5+" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://123.117.173.7:8118/rtp/239.3.1.130:8004
+#EXTINF:-1 tvg-id="92" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://27.223.9.202:4001/rtp/239.253.254.80:8000
+#EXTINF:-1 tvg-id="4" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://220.169.109.72:802/udp/239.76.253.168:9000
+#EXTINF:-1 tvg-id="145" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://119.6.178.139:8188/rtp/239.0.0.22:5140
+#EXTINF:-1 tvg-id="12" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://220.169.100.41:10087/udp/239.76.253.168:9000
+#EXTINF:-1 tvg-id="CCTV-5" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" x-bitrate="4500kbps" x-resolution="1280x720" group-title="央视频道",CCTV-5
+http://107.150.60.122/live/cctv5hd.m3u8
+#EXTINF:-1 tvg-id="77" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://111.122.65.130:4000/rtp/238.255.2.185:5999
+#EXTINF:-1 tvg-id="12" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://180.154.73.187:58888/rtp/233.18.204.67:5140
+#EXTINF:-1 tvg-id="60" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://111.227.202.189:4022/rtp/239.254.200.46:8004
+#EXTINF:-1 tvg-id="CCTV-5+" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="3247kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://107.150.60.122/live/cctv5p.m3u8
+#EXTINF:-1 tvg-id="137" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="4500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://39.77.157.208:4002/rtp/239.253.254.80:8000
+#EXTINF:-1 tvg-id="CCTV-5+" tvg-name="CCTV-5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="13263kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://223.112.114.228:50080/newlive/live/hls/180/live.m3u8
+#EXTINF:-1 tvg-id="CCTV-6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="5008kbps" x-resolution="1280x720" group-title="央视频道",CCTV-6
+http://107.150.60.122/live/cctv6hd.m3u8
+#EXTINF:-1 tvg-id="59" tvg-name="CCTV-06咪咕" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="9818kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://122.136.195.178:8085/hls/6/index.m3u8
+#EXTINF:-1 tvg-id="CCTV-6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="8388kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://222.223.41.27:8888/hls/6/index.m3u8
+#EXTINF:-1 tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="8009kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://221.221.137.78:8000/tsfile/live/0006_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="80" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://39.77.161.195:4002/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-id="79" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://27.223.171.91:4000/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-id="115" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://39.77.156.13:4002/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-id="117" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://39.77.162.51:4002/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-id="CCTV-6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://39.77.160.41:4002/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-id="119" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://39.77.157.208:4002/rtp/239.253.254.193:8000
+#EXTINF:-1 tvg-name="CCTV-16(IPTV)" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="8803kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://183.236.239.132:9901/tsfile/live/0016_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-id="CCTV6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="8655kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://120.40.39.246:352/newlive/live/hls/7/live.m3u8
+#EXTINF:-1 tvg-id="CCTV5Plus" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="9300kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://120.238.94.82:9901/tsfile/live/1030_1.m3u8
+#EXTINF:-1 tvg-id="CCTV-5+" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="8814kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://120.198.84.146:9901/tsfile/live/1005_1.m3u8
+#EXTINF:-1 tvg-id="CCTV6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="10705kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://183.11.239.36:808/hls/94/index.m3u8
+#EXTINF:-1 tvg-id="CCTV6" tvg-name="CCTV-6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" x-bitrate="8011kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-6
+http://118.193.115.2:9901/tsfile/live/0006_1.m3u8?key=txiptv
+#EXTINF:-1 tvg-name="CCTV-4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" x-bitrate="4500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4
+http://sagrad.org:8181/3m1080p/cctv4hd.m3u8
+#EXTINF:-1 tvg-id="CCTV5Plus" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://yanshifen.top:8889/rtp/239.77.0.87:5146
+#EXTINF:-1 tvg-name="CCTV-4K" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4K.png" x-bitrate="18000kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-4K
+http://8.134.101.151/cctvnews.php?id=cctv4k
+#EXTINF:-1 tvg-id="43" tvg-name="CCTV-5+" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" x-bitrate="6500kbps" x-resolution="1920x1080" group-title="央视频道",CCTV-5+
+http://122.246.147.202:8188/udp/233.50.201.220:5140
